@@ -567,7 +567,7 @@
 
 <div class="keypad-container" id="keypadContainer">
   <div class="keypad-status">
-    <span class="status-text" id="activeStatusLabel">テナント1｜月曜 客数</span>
+    <span class="status-text" id="activeStatusLabel">テナント1｜月曜 売上</span>
     <button class="unit-toggle" id="thousandBtn" onclick="toggleThousandMode()">千円:OFF</button>
   </div>
   <div class="keypad-grid">
@@ -633,7 +633,7 @@
   let currentMondayStr = getMondayStr(new Date());
   let activeTenantIdx = 0;
   let activeDayIdx = 0;
-  let activeField = 'cust';
+  let activeField = 'sales';
   let isNewInput = true;
   let thousandMode = false;
 
@@ -721,7 +721,7 @@
       currentMondayStr = formatDate(mon);
       activeTenantIdx = 0;
       activeDayIdx = 0;
-      activeField = 'cust';
+      activeField = 'sales';
       isNewInput = true;
     }
     render();
@@ -801,10 +801,10 @@
   function pressNext() {
     finalizeThousandIfNeeded();
 
-    if (activeField === 'cust') {
-      activeField = 'sales';
-    } else {
+    if (activeField === 'sales') {
       activeField = 'cust';
+    } else {
+      activeField = 'sales';
       if (activeDayIdx < 6) {
         activeDayIdx++;
       } else {
@@ -922,7 +922,7 @@
     let headHtml = `<th class="sticky-col">テナント</th>`;
     weekDates.forEach((dt, idx) => {
       const md = dt.slice(5).replace('-', '/');
-      headHtml += `<th>${DAY_LABELS[idx]} (${md})<br><span style="font-size:9.5px;font-weight:normal;">客数 / 売上</span></th>`;
+      headHtml += `<th>${DAY_LABELS[idx]} (${md})<br><span style="font-size:9.5px;font-weight:normal;">売上 / 客数</span></th>`;
     });
 
     let bodyHtml = '';
@@ -948,10 +948,10 @@
         cellsHtml += `
           <td>
             <div class="day-pair">
-              <div id="cell-${t}-${d}-cust" class="cell-box cust ${cClass} ${cActive}"
-                   onclick="selectCell(${t}, ${d}, 'cust')">${cText}</div>
               <div id="cell-${t}-${d}-sales" class="cell-box sales ${sClass} ${sActive}"
                    onclick="selectCell(${t}, ${d}, 'sales')">${sText}</div>
+              <div id="cell-${t}-${d}-cust" class="cell-box cust ${cClass} ${cActive}"
+                   onclick="selectCell(${t}, ${d}, 'cust')">${cText}</div>
             </div>
           </td>
         `;
@@ -1043,8 +1043,8 @@
             <span class="rank-badge ${rankClass}">${rank}</span>${escapeHtml(r.name)}
             <div class="share-bar-wrap"><div class="share-bar-fill" style="width:${barWidth}%;"></div></div>
           </td>
-          <td><strong>${r.cust.toLocaleString()}</strong><span class="sub-metric">人</span></td>
           <td><strong>¥${r.sales.toLocaleString()}</strong><span class="sub-metric">構成比 ${sharePct}%</span></td>
+          <td><strong>${r.cust.toLocaleString()}</strong><span class="sub-metric">人</span></td>
           <td>¥${r.avg.toLocaleString()}</td>
         </tr>
       `;
@@ -1094,8 +1094,8 @@
         <thead>
           <tr>
             <th>順位 / テナント</th>
-            <th>客数</th>
             <th>売上 / 構成比</th>
+            <th>客数</th>
             <th>客単価</th>
           </tr>
         </thead>
@@ -1103,8 +1103,8 @@
           ${tableRowsHtml}
           <tr class="total-row">
             <td>全11店舗 合計</td>
-            <td>${totalCust.toLocaleString()}人</td>
             <td>¥${totalSales.toLocaleString()}</td>
+            <td>${totalCust.toLocaleString()}人</td>
             <td>¥${totalAvg.toLocaleString()}</td>
           </tr>
         </tbody>
@@ -1140,14 +1140,14 @@
 
   function copyWeekTSV() {
     const weekDates = getWeekDateStrings(currentMondayStr);
-    const header = ['テナント', ...DAY_LABELS.flatMap(d => [`${d}客数`, `${d}売上`])];
+    const header = ['テナント', ...DAY_LABELS.flatMap(d => [`${d}売上`, `${d}客数`])];
     const lines = [header.join('\t')];
 
     for (let t = 0; t < TENANT_COUNT; t++) {
       const rowVals = [tenantNames[t]];
       for (let d = 0; d < 7; d++) {
         const r = ensureDayRecord(weekDates[d], t);
-        rowVals.push(r.cust ?? 0, r.sales ?? 0);
+        rowVals.push(r.sales ?? 0, r.cust ?? 0);
       }
       lines.push(rowVals.join('\t'));
     }
@@ -1158,14 +1158,14 @@
   }
 
   function downloadCSV() {
-    const lines = ['日付,曜日,テナント番号,テナント名,客数,売上'];
+    const lines = ['日付,曜日,テナント番号,テナント名,売上,客数'];
     const sortedDates = Object.keys(allData).sort();
     sortedDates.forEach(dt => {
       const dow = parseDate(dt).getDay();
       const wLabel = ['日', '月', '火', '水', '木', '金', '土'][dow];
       allData[dt].forEach((r, idx) => {
         if (r && (r.cust !== null || r.sales !== null)) {
-          lines.push(`${dt},${wLabel},${idx + 1},"${tenantNames[idx].replace(/"/g, '""')}",${r.cust ?? 0},${r.sales ?? 0}`);
+          lines.push(`${dt},${wLabel},${idx + 1},"${tenantNames[idx].replace(/"/g, '""')}",${r.sales ?? 0},${r.cust ?? 0}`);
         }
       });
     });
