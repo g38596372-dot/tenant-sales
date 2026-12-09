@@ -1,1 +1,533 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>鳥玉イーアス豊崎店｜時間帯別（10〜20時）売上・波分析</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --line: #e5e7eb;
+      --accent: #b45309;
+      --accent-soft: #fef3c7;
+      --focus-bg: #fffbeb;
+      --spike-bg: #fee2e2;
+      --spike-text: #991b1b;
+      --btn: #111827;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 16px;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    }
+    h1 { font-size: 1.2rem; margin: 0 0 4px; }
+    h2 { font-size: 1rem; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+    .sub { color: var(--muted); font-size: 0.85rem; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    input[type="date"], input[type="number"], select, input[type="text"] {
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.95rem;
+      background: #fff;
+    }
+    input[type="number"] { width: 125px; text-align: right; }
+    button {
+      border: 1px solid #d1d5db;
+      background: #fff;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    button.primary { background: var(--btn); color: #fff; border-color: var(--btn); font-weight: 600; }
+    button.mini { padding: 4px 8px; font-size: 0.78rem; }
+    button.active-tag { background: var(--accent); color: #fff; border-color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    th { background: #f9fafb; color: #374151; font-weight: 600; }
+    tr.focus-hour { background: var(--focus-bg); }
+    .spike {
+      display: inline-block;
+      background: var(--spike-bg);
+      color: var(--spike-text);
+      font-weight: 700;
+      border-radius: 6px;
+      padding: 1px 6px;
+      font-size: 0.78rem;
+      margin-left: 4px;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .pill {
+      display: inline-block;
+      background: #f3f4f6;
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 0.78rem;
+      margin: 2px;
+    }
+    .status { font-size: 0.85rem; color: #065f46; font-weight: 600; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1>鳥玉イーアス豊崎店｜時間帯別（10〜20時）売上・波分析</h1>
+    <div class="sub">鳥玉専用（金額のみ・1時間刻み）。14〜16時台・17〜18時台を重点強調し、曜日平均・第N曜日・前週比・要因タグを紐づけます。</div>
+  </div>
 
+  <!-- 1. 入力・横並び確認 -->
+  <div class="card">
+    <h2>1. 日別・時間帯別（10〜20時）入力＆読取確認</h2>
+    <div class="row" style="margin-bottom: 12px;">
+      <label>営業日: <input type="date" id="targetDate" /></label>
+      <button type="button" id="btnLoadDate">この日を表示</button>
+      <button type="button" id="btnClearAmounts">金額クリア</button>
+      <span id="dateMetaLabel" class="sub"></span>
+      <span id="saveStatus" class="status"></span>
+    </div>
+
+    <div class="sub" style="margin-bottom: 8px;">
+      ※「読取/仮値」列はレシート読取値や仮流し込みの表示枠です。右側の「確定金額（円）」に入力し、<code>Enter</code> または「次へ」で10時→20時まで素早く進められます。黄色行は重点確認帯（14〜18時台、特に14〜16時台）です。
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>時間帯</th>
+          <th>読取/仮値</th>
+          <th>確定金額（円）</th>
+          <th>ワンタップ補正</th>
+        </tr>
+      </thead>
+      <tbody id="hourInputBody"></tbody>
+    </table>
+
+    <div style="margin-top: 12px;">
+      <div class="sub" style="margin-bottom: 6px;">要因タグ（跳ねた日・波の理由を記録）：</div>
+      <div class="row" id="tagButtons" style="margin-bottom: 10px;"></div>
+      <div class="row">
+        <input type="text" id="dayNote" placeholder="メモ（例：15時台に団客／第2木曜／雨天など）" style="flex: 1; min-width: 240px;" />
+        <button type="button" class="primary" id="btnSaveRecord">この日の時間帯データを保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 曜日別×時間帯別平均（10〜20時） -->
+  <div class="card">
+    <h2>2. 曜日別×時間帯別 平均売上（10〜20時・円）</h2>
+    <div style="overflow-x: auto;">
+      <table>
+        <thead>
+          <tr id="weekdayAvgHead"></tr>
+        </thead>
+        <tbody id="weekdayAvgBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 3. 日ごとの動き・跳ねた印（▲）・第N曜日・要因タグ -->
+  <div class="grid-2">
+    <div class="card">
+      <h2>3. 日ごとの推移・跳ねた時間帯（▲）</h2>
+      <div class="sub" style="margin-bottom: 8px;">同曜日・同時間帯平均の 1.25倍以上で <code>▲</code> を表示します。</div>
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>日付</th>
+              <th>第N曜</th>
+              <th>日計</th>
+              <th>前週同曜比</th>
+              <th>跳ねた時間帯</th>
+            </tr>
+          </thead>
+          <tbody id="dailyListBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>4. 第N曜日比較＆要因タグからの理由洗い出し</h2>
+      <div class="row" style="margin-bottom: 10px;">
+        <label>タグ絞り込み:
+          <select id="filterTagSelect">
+            <option value="">すべて表示</option>
+          </select>
+        </label>
+        <label>曜日:
+          <select id="filterWeekdaySelect">
+            <option value="">全曜日</option>
+            <option value="1">月</option>
+            <option value="2">火</option>
+            <option value="3">水</option>
+            <option value="4">木</option>
+            <option value="5">金</option>
+            <option value="6">土</option>
+            <option value="0">日</option>
+          </select>
+        </label>
+      </div>
+      <div id="filteredReasonList" class="sub">データを保存すると、該当日のタグ・メモ・跳ねた時間帯がここに一覧表示されます。</div>
+      <hr style="border: none; border-top: 1px solid var(--line); margin: 14px 0;" />
+      <div class="sub" style="margin-bottom: 6px;"><strong>第N曜日別 平均日計（第1〜第5週の差を確認）</strong></div>
+      <div id="nthWeekdaySummary" class="sub"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const HOURS = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+const FOCUS_HOURS = new Set([14, 15, 16, 17, 18]);
+const CORE_FOCUS = new Set([14, 15, 16]);
+const WEEKDAY_NAMES = ["日", "月", "火", "水", "木", "金", "土"];
+const TAGS = [
+  "15時ラッシュ",
+  "クルーズ入港",
+  "台湾・中国連休",
+  "95番・空港バス",
+  "イーアス催事",
+  "あしびなー催事",
+  "雨天・天候"
+];
+const STORAGE_KEY = "toritama_hourly_analysis_v1";
+const SPIKE_RATIO = 1.25;
+
+let selectedTags = new Set();
+let ocrDraftValues = {};
+
+function getTodayStr() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function getDateInfo(dateStr) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const dt = new Date(y, m - 1, d);
+  const w = dt.getDay();
+  const nth = Math.ceil(d / 7);
+  return { weekday: w, weekdayName: WEEKDAY_NAMES[w], nth, nthLabel: `第${nth}${WEEKDAY_NAMES[w]}` };
+}
+
+function loadStore() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : { records: {} };
+  } catch (e) {
+    return { records: {} };
+  }
+}
+
+function saveStore(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+function formatYen(n) {
+  return `¥${Math.round(Number(n || 0)).toLocaleString("ja-JP")}`;
+}
+
+function renderHourInputs() {
+  const tbody = document.getElementById("hourInputBody");
+  tbody.innerHTML = "";
+  HOURS.forEach((h, idx) => {
+    const tr = document.createElement("tr");
+    if (FOCUS_HOURS.has(h)) tr.classList.add("focus-hour");
+
+    const label = CORE_FOCUS.has(h)
+      ? `<strong>${h}:00〜${h + 1}:00 ★</strong>`
+      : `${h}:00〜${h + 1}:00`;
+
+    const ocrVal = ocrDraftValues[h] ?? 0;
+
+    tr.innerHTML = `
+      <td>${label}</td>
+      <td class="sub"><span id="ocr_${h}">${formatYen(ocrVal)}</span> <button type="button" class="mini" data-adopt="${h}">採用</button></td>
+      <td><input type="number" min="0" step="100" id="amt_${h}" data-hour-idx="${idx}" value="0" /></td>
+      <td>
+        <button type="button" class="mini" data-add="${h}" data-delta="1000">+1千</button>
+        <button type="button" class="mini" data-add="${h}" data-delta="5000">+5千</button>
+        <button type="button" class="mini" data-zero="${h}">0</button>
+        <button type="button" class="mini" data-next="${idx}">次へ→</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  tbody.querySelectorAll("input[data-hour-idx]").forEach((inp) => {
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        const nextIdx = Number(inp.dataset.hourIdx) + 1;
+        const nextInp = tbody.querySelector(`input[data-hour-idx="${nextIdx}"]`);
+        if (nextInp) { nextInp.focus(); nextInp.select(); }
+      }
+    });
+  });
+
+  tbody.querySelectorAll("button[data-adopt]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const h = Number(btn.dataset.adopt);
+      document.getElementById(`amt_${h}`).value = Number(ocrDraftValues[h] || 0);
+    });
+  });
+
+  tbody.querySelectorAll("button[data-add]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const h = Number(btn.dataset.add);
+      const delta = Number(btn.dataset.delta);
+      const inp = document.getElementById(`amt_${h}`);
+      inp.value = Math.max(0, Number(inp.value || 0) + delta);
+    });
+  });
+
+  tbody.querySelectorAll("button[data-zero]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.getElementById(`amt_${Number(btn.dataset.zero)}`).value = 0;
+    });
+  });
+
+  tbody.querySelectorAll("button[data-next]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextIdx = Number(btn.dataset.next) + 1;
+      const nextInp = tbody.querySelector(`input[data-hour-idx="${nextIdx}"]`);
+      if (nextInp) { nextInp.focus(); nextInp.select(); }
+    });
+  });
+}
+
+function renderTagButtons() {
+  const box = document.getElementById("tagButtons");
+  const filterSel = document.getElementById("filterTagSelect");
+  box.innerHTML = "";
+  filterSel.innerHTML = '<option value="">すべて表示</option>';
+
+  TAGS.forEach((tag) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = tag;
+    if (selectedTags.has(tag)) btn.classList.add("active-tag");
+    btn.addEventListener("click", () => {
+      if (selectedTags.has(tag)) selectedTags.delete(tag);
+      else selectedTags.add(tag);
+      renderTagButtons();
+    });
+    box.appendChild(btn);
+
+    const opt = document.createElement("option");
+    opt.value = tag;
+    opt.textContent = tag;
+    filterSel.appendChild(opt);
+  });
+}
+
+function loadDateToForm(dateStr) {
+  if (!dateStr) return;
+  const info = getDateInfo(dateStr);
+  document.getElementById("dateMetaLabel").textContent = `（${info.weekdayName}曜 / ${info.nthLabel}）`;
+  document.getElementById("saveStatus").textContent = "";
+
+  const store = loadStore();
+  const rec = store.records[dateStr];
+  selectedTags = new Set(rec?.tags || []);
+  ocrDraftValues = {};
+  HOURS.forEach((h) => {
+    const v = rec?.hours?.[h] ?? 0;
+    ocrDraftValues[h] = v;
+    const inp = document.getElementById(`amt_${h}`);
+    if (inp) inp.value = v;
+    const ocrSpan = document.getElementById(`ocr_${h}`);
+    if (ocrSpan) ocrSpan.textContent = formatYen(v);
+  });
+  document.getElementById("dayNote").value = rec?.note || "";
+  renderTagButtons();
+}
+
+function saveCurrentForm() {
+  const dateStr = document.getElementById("targetDate").value;
+  if (!dateStr) return;
+  const info = getDateInfo(dateStr);
+  const hoursMap = {};
+  let total = 0;
+
+  HOURS.forEach((h) => {
+    const val = Math.max(0, Number(document.getElementById(`amt_${h}`).value || 0));
+    hoursMap[h] = val;
+    total += val;
+  });
+
+  const store = loadStore();
+  store.records[dateStr] = {
+    date: dateStr,
+    ...info,
+    hours: hoursMap,
+    total,
+    tags: Array.from(selectedTags),
+    note: document.getElementById("dayNote").value.trim()
+  };
+  saveStore(store);
+  document.getElementById("saveStatus").textContent = `${dateStr} を保存しました（合計 ${formatYen(total)}）`;
+  refreshAnalysis();
+}
+
+function refreshAnalysis() {
+  const store = loadStore();
+  const list = Object.values(store.records).sort((a, b) => a.date.localeCompare(b.date));
+
+  // 曜日別・時間帯別平均計算
+  const sumByWHour = Array.from({ length: 7 }, () => ({}));
+  const cntByWHour = Array.from({ length: 7 }, () => ({}));
+  const nthMap = {};
+
+  list.forEach((rec) => {
+    const w = rec.weekday;
+    const nthKey = `${w}-${rec.nth}`;
+    if (!nthMap[nthKey]) nthMap[nthKey] = { label: rec.nthLabel, weekday: w, sum: 0, cnt: 0 };
+    nthMap[nthKey].sum += rec.total;
+    nthMap[nthKey].cnt += 1;
+
+    HOURS.forEach((h) => {
+      sumByWHour[w][h] = (sumByWHour[w][h] || 0) + (rec.hours[h] || 0);
+      cntByWHour[w][h] = (cntByWHour[w][h] || 0) + 1;
+    });
+  });
+
+  // 曜日別平均テーブル描画（月〜日）
+  const orderW = [1, 2, 3, 4, 5, 6, 0];
+  document.getElementById("weekdayAvgHead").innerHTML =
+    "<th>時間帯</th>" + orderW.map((w) => `<th>${WEEKDAY_NAMES[w]}曜平均</th>`).join("");
+
+  const avgBody = document.getElementById("weekdayAvgBody");
+  avgBody.innerHTML = "";
+  HOURS.forEach((h) => {
+    const tr = document.createElement("tr");
+    if (FOCUS_HOURS.has(h)) tr.classList.add("focus-hour");
+    const cells = orderW.map((w) => {
+      const cnt = cntByWHour[w][h] || 0;
+      const avg = cnt > 0 ? Math.round(sumByWHour[w][h] / cnt) : 0;
+      return `<td>${cnt > 0 ? formatYen(avg) : "-"}</td>`;
+    });
+    tr.innerHTML = `<td>${CORE_FOCUS.has(h) ? `<strong>${h}:00台 ★</strong>` : `${h}:00台`}</td>` + cells.join("");
+    avgBody.appendChild(tr);
+  });
+
+  // 日別リスト＆跳ねた印（▲）
+  const dailyBody = document.getElementById("dailyListBody");
+  dailyBody.innerHTML = "";
+  const enriched = list.map((rec, idx) => {
+    const w = rec.weekday;
+    const spiked = [];
+    HOURS.forEach((h) => {
+      const cnt = cntByWHour[w][h] || 0;
+      const avg = cnt > 0 ? sumByWHour[w][h] / cnt : 0;
+      const val = rec.hours[h] || 0;
+      if (avg > 0 && val >= avg * SPIKE_RATIO) {
+        spiked.push(`${h}時${CORE_FOCUS.has(h) ? "★" : ""}`);
+      }
+    });
+
+    const prevSameW = [...list.slice(0, idx)].reverse().find((r) => r.weekday === w);
+    const diffRate = prevSameW && prevSameW.total > 0
+      ? (((rec.total - prevSameW.total) / prevSameW.total) * 100).toFixed(1)
+      : null;
+
+    return { ...rec, spiked, diffRate };
+  });
+
+  [...enriched].reverse().forEach((rec) => {
+    const tr = document.createElement("tr");
+    const diffStr = rec.diffRate !== null ? `${Number(rec.diffRate) >= 0 ? "+" : ""}${rec.diffRate}%` : "-";
+    const spikeHtml = rec.spiked.length
+      ? rec.spiked.map((s) => `<span class="spike">▲ ${s}</span>`).join(" ")
+      : `<span class="sub">-</span>`;
+
+    tr.innerHTML = `
+      <td><button type="button" class="mini" data-jump-date="${rec.date}">${rec.date}（${rec.weekdayName}）</button></td>
+      <td>${rec.nthLabel}</td>
+      <td>${formatYen(rec.total)}</td>
+      <td>${diffStr}</td>
+      <td style="text-align:left;">${spikeHtml}</td>
+    `;
+    dailyBody.appendChild(tr);
+  });
+
+  dailyBody.querySelectorAll("button[data-jump-date]").forEach((b) => {
+    b.addEventListener("click", () => {
+      document.getElementById("targetDate").value = b.dataset.jumpDate;
+      loadDateToForm(b.dataset.jumpDate);
+    });
+  });
+
+  // 第N曜日サマリー
+  const nthBox = document.getElementById("nthWeekdaySummary");
+  const nthItems = Object.values(nthMap).sort((a, b) => a.label.localeCompare(b.label, "ja"));
+  nthBox.innerHTML = nthItems.length
+    ? nthItems.map((it) => `<span class="pill">${it.label}: 平均 ${formatYen(it.sum / it.cnt)}（${it.cnt}件）</span>`).join("")
+    : "データ蓄積後に表示されます。";
+
+  // タグ・曜日絞り込み一覧
+  const tagFilter = document.getElementById("filterTagSelect").value;
+  const wFilter = document.getElementById("filterWeekdaySelect").value;
+  const reasonBox = document.getElementById("filteredReasonList");
+
+  const matched = [...enriched].reverse().filter((rec) => {
+    if (tagFilter && !rec.tags.includes(tagFilter)) return false;
+    if (wFilter !== "" && String(rec.weekday) !== wFilter) return false;
+    return rec.tags.length > 0 || rec.note || rec.spiked.length > 0;
+  });
+
+  reasonBox.innerHTML = matched.length
+    ? matched.map((rec) => `
+        <div style="padding: 8px 0; border-bottom: 1px solid var(--line);">
+          <strong>${rec.date}（${rec.nthLabel}）</strong> — ${formatYen(rec.total)}
+          ${rec.spiked.length ? `<span class="spike">▲ ${rec.spiked.join(", ")}</span>` : ""}<br/>
+          ${rec.tags.map((t) => `<span class="pill">${t}</span>`).join("")}
+          ${rec.note ? `<span>メモ: ${rec.note}</span>` : ""}
+        </div>
+      `).join("")
+    : "条件に一致する記録はまだありません。";
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const today = getTodayStr();
+  document.getElementById("targetDate").value = today;
+  renderHourInputs();
+  renderTagButtons();
+  loadDateToForm(today);
+  refreshAnalysis();
+
+  document.getElementById("btnLoadDate").addEventListener("click", () => {
+    loadDateToForm(document.getElementById("targetDate").value);
+  });
+  document.getElementById("targetDate").addEventListener("change", (e) => {
+    loadDateToForm(e.target.value);
+  });
+  document.getElementById("btnClearAmounts").addEventListener("click", () => {
+    HOURS.forEach((h) => { document.getElementById(`amt_${h}`).value = 0; });
+  });
+  document.getElementById("btnSaveRecord").addEventListener("click", saveCurrentForm);
+  document.getElementById("filterTagSelect").addEventListener("change", refreshAnalysis);
+  document.getElementById("filterWeekdaySelect").addEventListener("change", refreshAnalysis);
+});
+</script>
+</body>
+</html>
