@@ -1101,4 +1101,1013 @@
     if (guardLocked()) return;
     const weekDates = getWeekDateStrings(currentMondayStr);
     const rec = ensureDayRecord(weekDates[activeDayIdx], activeTenantIdx);
-    const maxLen = activeField === 'cust'
+    const maxLen = activeField === 'cust' ? 4 : 7;
+
+    let currentVal = rec[activeField];
+    if (isNewInput || currentVal === null || currentVal === undefined) {
+      const num = Number(digitStr);
+      if (String(num).length > maxLen) return;
+      currentVal = num;
+      isNewInput = false;
+    } else {
+      const nextStr = String(currentVal) + digitStr;
+      if (nextStr.length > maxLen) return;
+      currentVal = Number(nextStr);
+    }
+
+    rec[activeField] = currentVal;
+    saveData();
+    render();
+  }
+
+  function pressBackspace() {
+    if (guardLocked()) return;
+    const weekDates = getWeekDateStrings(currentMondayStr);
+    const rec = ensureDayRecord(weekDates[activeDayIdx], activeTenantIdx);
+    const val = rec[activeField];
+    if (val === null || val === undefined) return;
+
+    const s = String(val);
+    if (s.length <= 1 || isNewInput) {
+      rec[activeField] = null;
+    } else {
+      rec[activeField] = Number(s.slice(0, -1));
+    }
+    isNewInput = false;
+    saveData();
+    render();
+  }
+
+  function pressClear() {
+    if (guardLocked()) return;
+    const weekDates = getWeekDateStrings(currentMondayStr);
+    const rec = ensureDayRecord(weekDates[activeDayIdx], activeTenantIdx);
+    rec[activeField] = null;
+    isNewInput = true;
+    saveData();
+    render();
+  }
+
+  function toggleActiveField() {
+    activeField = activeField === 'sales' ? 'cust' : 'sales';
+    isNewInput = true;
+    render();
+  }
+
+  function pressNext() {
+    if (activeField === 'sales') {
+      activeField = 'cust';
+    } else {
+      activeField = 'sales';
+      if (activeDayIdx < 6) {
+        activeDayIdx++;
+      } else {
+        activeDayIdx = 0;
+        activeTenantIdx = (activeTenantIdx + 1) % tenantNames.length;
+      }
+    }
+    isNewInput = true;
+    render();
+  }
+
+  function pressPrev() {
+    if (activeField === 'cust') {
+      activeField = 'sales';
+    } else {
+      activeField = 'cust';
+      if (activeDayIdx > 0) {
+        activeDayIdx--;
+      } else {
+        activeDayIdx = 6;
+        activeTenantIdx = (activeTenantIdx - 1 + tenantNames.length) % tenantNames.length;
+      }
+    }
+    isNewInput = true;
+    render();
+  }
+
+  function changeSort(val) {
+    sortMode = val;
+    render();
+  }
+
+  function toggleChartMode() {
+    chartMode = !chartMode;
+    if (chartMode) dowAnalysisMode = false;
+    render();
+  }
+
+  function toggleDowAnalysis() {
+    dowAnalysisMode = !dowAnalysisMode;
+    if (dowAnalysisMode) chartMode = false;
+    render();
+  }
+
+  function toggleExpandTenant(tIdx) {
+    expandedTenantIdx = (expandedTenantIdx === tIdx) ? null : tIdx;
+    render();
+  }
+
+  function onRangeChange(which, val) {
+    if (!val) return;
+    if (which === 'start') {
+      rangeStartStr = val;
+      if (rangeEndStr < rangeStartStr) rangeEndStr = rangeStartStr;
+    } else {
+      rangeEndStr = val;
+      if (rangeStartStr > rangeEndStr) rangeStartStr = rangeEndStr;
+    }
+    render();
+  }
+
+  function onMemoChange(dateStr, val) {
+    const trimmed = String(val || '').trim();
+    if (trimmed) {
+      dailyMemos[dateStr] = trimmed;
+    } else {
+      delete dailyMemos[dateStr];
+    }
+    saveMemos();
+  }
+
+  function computeDowStats() {
+    const buckets = Array.from({ length: 7 }, () => ({ days: 0, totalSales: 0, totalCust: 0, records: [] }));
+    Object.keys(allData).sort().forEach(dt => {
+      const rows = allData[dt];
+      if (!Array.isArray(rows)) return;
+      let s = 0, c = 0, hasVal = false;
+      rows.forEach(r => {
+        if (r && (r.sales !== null || r.cust !== null)) {
+          hasVal = true;
+          s += Number(r.sales || 0);
+          c += Number(r.cust || 0);
+        }
+      });
+      if (!hasVal || s <= 0) return;
+      const jsDay = parseDate(dt).getDay();
+      const monIdx = jsDay === 0 ? 6 : jsDay - 1;
+      buckets[monIdx].days += 1;
+      buckets[monIdx].totalSales += s;
+      buckets[monIdx].totalCust += c;
+      buckets[monIdx].records.push({ date: dt, sales: s, cust: c });
+    });
+
+    return buckets.map((b, idx) => ({
+      dowIdx: idx,
+      label: DAY_LABELS[idx],
+      days: b.days,
+      avgSales: b.days > 0 ? Math.round(b.totalSales / b.days) : 0,
+      avgCust: b.days > 0 ? Math.round(b.totalCust / b.days) : 0,
+      records: b.records
+    }));
+  }
+
+  function render() {
+    const mainEl = document.getElementById('mainArea');
+    try {
+      if (!Array.isArray(tenantNames) || tenantNames.length === 0) {
+        tenantNames = Array.from({ length: DEFAULT_TENANT_COUNT }, (_, i) => `テナント${i + 1}`);
+      }
+      if (activeTenantIdx >= tenantNames.length) activeTenantIdx = 0;
+
+      const lockBtn = document.getElementById('lockToggleBtn');
+      if (lockBtn) {
+        lockBtn.textContent = inputLocked ? '🔒 ロック中' : '🔓 入力可';
+        lockBtn.classList.toggle('locked', inputLocked);
+      }
+
+      const weekDates = getWeekDateStrings(currentMondayStr);
+      const focusDateStr = weekDates[activeDayIdx];
+
+      ['input', 'daily', 'weekly', 'monthly', 'range'].forEach(v => {
+        const el = document.getElementById(`tab-${v}`);
+        if (el) el.classList.toggle('active', currentView === v);
+      });
+
+      const kp = document.getElementById('keypadContainer');
+      if (kp) kp.classList.toggle('hidden', currentView !== 'input' || inputLocked);
+
+      const topLabel = document.getElementById('topHeaderLabel');
+      const monShort = weekDates[0].slice(5).replace('-', '/');
+      const sunShort = weekDates[6].slice(5).replace('-', '/');
+      if (topLabel) {
+        if (currentView === 'daily') {
+          const md = focusDateStr.slice(5).replace('-', '/');
+          topLabel.textContent = `${md} (${DAY_LABELS[activeDayIdx]}) 日別比較`;
+        } else if (currentView === 'monthly') {
+          const [y, m] = selectedMonthStr.split('-');
+          topLabel.textContent = `${y}年${Number(m)}月 月間比較`;
+        } else if (currentView === 'range') {
+          topLabel.textContent = `期間指定 (${rangeStartStr.slice(5).replace('-', '/')}〜${rangeEndStr.slice(5).replace('-', '/')})`;
+        } else {
+          topLabel.textContent = `${monShort}(月) 〜 ${sunShort}(日)`;
+        }
+      }
+
+      updateSummaries(weekDates, focusDateStr);
+
+      if (currentView === 'input') {
+        renderInputSheet(weekDates);
+      } else {
+        renderComparisonView(weekDates, focusDateStr);
+      }
+    } catch (err) {
+      if (mainEl) {
+        mainEl.innerHTML = `
+          <div class="insight-card" style="margin-top:8px;">
+            <div style="font-weight:900; color:#c5221f; margin-bottom:6px;">表示中にエラーが発生しました</div>
+            <div style="font-size:12px; color:#555; margin-bottom:8px;">${escapeHtml(err && err.message ? err.message : String(err))}</div>
+            <button class="btn primary" onclick="location.reload()">再読み込み</button>
+          </div>
+        `;
+      }
+    }
+  }
+
+  function updateSummaries(weekDates, focusDateStr) {
+    let dCust = 0, dSales = 0;
+    if (Array.isArray(allData[focusDateStr])) {
+      allData[focusDateStr].forEach(r => {
+        if (r) { dCust += Number(r.cust || 0); dSales += Number(r.sales || 0); }
+      });
+    }
+    const md = focusDateStr.slice(5).replace('-', '/');
+    document.getElementById('daySumTitle').textContent = `${md}(${DAY_LABELS[activeDayIdx]})合計`;
+    document.getElementById('daySales').textContent = `¥${dSales.toLocaleString()}`;
+    document.getElementById('dayCust').textContent = `${dCust.toLocaleString()}人`;
+
+    let wCust = 0, wSales = 0;
+    weekDates.forEach(dt => {
+      if (Array.isArray(allData[dt])) {
+        allData[dt].forEach(r => {
+          if (r) { wCust += Number(r.cust || 0); wSales += Number(r.sales || 0); }
+        });
+      }
+    });
+    document.getElementById('weekSales').textContent = `¥${wSales.toLocaleString()}`;
+    document.getElementById('weekCust').textContent = `${wCust.toLocaleString()}人`;
+
+    const targetMonth = (currentView === 'monthly') ? selectedMonthStr : focusDateStr.slice(0, 7);
+    let mCust = 0, mSales = 0;
+    Object.keys(allData).forEach(dt => {
+      if (dt.startsWith(targetMonth) && Array.isArray(allData[dt])) {
+        allData[dt].forEach(r => {
+          if (r) { mCust += Number(r.cust || 0); mSales += Number(r.sales || 0); }
+        });
+      }
+    });
+    const mNum = Number(targetMonth.slice(5, 7));
+    document.getElementById('monthSumTitle').textContent = `${mNum}月度合計`;
+    document.getElementById('monthSales').textContent = `¥${mSales.toLocaleString()}`;
+    document.getElementById('monthCust').textContent = `${mCust.toLocaleString()}人`;
+
+    document.getElementById('cardDay').classList.toggle('highlight', currentView === 'daily');
+    document.getElementById('cardWeek').classList.toggle('highlight', currentView === 'input' || currentView === 'weekly');
+    document.getElementById('cardMonth').classList.toggle('highlight', currentView === 'monthly');
+  }
+
+  function renderInputSheet(weekDates) {
+    const mainEl = document.getElementById('mainArea');
+    const tCount = tenantNames.length;
+
+    let headHtml = `<th class="sticky-col">テナント</th>`;
+    weekDates.forEach((dt, idx) => {
+      const md = dt.slice(5).replace('-', '/');
+      headHtml += `<th>${DAY_LABELS[idx]} (${md})<br><span style="font-size:9.5px;font-weight:700;">売上 / 客数</span></th>`;
+    });
+
+    let bodyHtml = '';
+    for (let t = 0; t < tCount; t++) {
+      let hasAnyUnfilled = false;
+      let tWeekCust = 0;
+      let tWeekSales = 0;
+      let cellsHtml = '';
+
+      for (let d = 0; d < 7; d++) {
+        const rec = ensureDayRecord(weekDates[d], t);
+        const sVal = (rec.sales === null || rec.sales === undefined || rec.sales === '') ? null : Number(rec.sales);
+        const cVal = (rec.cust === null || rec.cust === undefined || rec.cust === '') ? null : Number(rec.cust);
+        if (cVal === null || sVal === null) hasAnyUnfilled = true;
+        tWeekCust += (cVal || 0);
+        tWeekSales += (sVal || 0);
+
+        const cActive = (activeTenantIdx === t && activeDayIdx === d && activeField === 'cust') ? 'active' : '';
+        const sActive = (activeTenantIdx === t && activeDayIdx === d && activeField === 'sales') ? 'active' : '';
+        const cClass = cVal === null ? 'empty' : '';
+        const sClass = sVal === null ? 'empty' : (String(sVal).length >= 7 ? 'digits-7' : '');
+        const cText = cVal === null ? '-' : cVal.toLocaleString();
+        const sText = sVal === null ? '-' : sVal.toLocaleString();
+
+        cellsHtml += `
+          <td>
+            <div class="day-pair">
+              <div id="cell-${t}-${d}-sales" class="cell-box sales ${sClass} ${sActive}"
+                   onclick="selectCell(${t}, ${d}, 'sales')">${sText}</div>
+              <div id="cell-${t}-${d}-cust" class="cell-box cust ${cClass} ${cActive}"
+                   onclick="selectCell(${t}, ${d}, 'cust')">${cText}</div>
+            </div>
+          </td>
+        `;
+      }
+
+      bodyHtml += `
+        <tr class="tenant-row ${hasAnyUnfilled ? 'unfilled' : ''}">
+          <td>
+            <div class="tenant-name-box">${t + 1}. ${escapeHtml(tenantNames[t])}</div>
+            <div class="tenant-sub">週計: ¥${tWeekSales.toLocaleString()} / ${tWeekCust.toLocaleString()}人</div>
+          </td>
+          ${cellsHtml}
+        </tr>
+      `;
+    }
+
+    const lockBanner = inputLocked
+      ? `<div class="lock-banner">🔒 入力ロック中です（誤入力防止のためテンキーを非表示にしています）</div>`
+      : '';
+
+    mainEl.innerHTML = `
+      ${lockBanner}
+      <table class="sheet-table">
+        <thead><tr>${headHtml}</tr></thead>
+        <tbody>${bodyHtml}</tbody>
+      </table>
+    `;
+
+    const fLabel = activeField === 'cust' ? '客数' : '売上';
+    document.getElementById('activeStatusLabel').textContent =
+      `${tenantNames[activeTenantIdx]}｜${DAY_LABELS[activeDayIdx]}曜 ${fLabel}`;
+  }
+
+  function formatDiffBadge(cur, prev, labelPrefix) {
+    if (!prev || prev <= 0 || cur <= 0) return '';
+    const pct = ((cur - prev) / prev) * 100;
+    const sign = pct >= 0 ? '+' : '';
+    const cls = pct >= 0 ? 'diff-up' : 'diff-down';
+    return `<span class="${cls}">${labelPrefix}${sign}${pct.toFixed(1)}%</span>`;
+  }
+
+  function renderComparisonView(weekDates, focusDateStr) {
+    const mainEl = document.getElementById('mainArea');
+    const tCount = tenantNames.length;
+
+    const prevDayObj = parseDate(focusDateStr);
+    prevDayObj.setDate(prevDayObj.getDate() - 1);
+    const prevDayStr = formatDate(prevDayObj);
+
+    const prevMonObj = parseDate(currentMondayStr);
+    prevMonObj.setDate(prevMonObj.getDate() - 7);
+    const prevWeekDates = getWeekDateStrings(formatDate(prevMonObj));
+
+    const rows = [];
+    for (let t = 0; t < tCount; t++) {
+      let cust = 0, sales = 0, prevSales = 0;
+      if (currentView === 'daily') {
+        const r = Array.isArray(allData[focusDateStr]) && allData[focusDateStr][t];
+        if (r) { cust = Number(r.cust || 0); sales = Number(r.sales || 0); }
+        const pr = Array.isArray(allData[prevDayStr]) && allData[prevDayStr][t];
+        if (pr) { prevSales = Number(pr.sales || 0); }
+      } else if (currentView === 'weekly') {
+        weekDates.forEach(dt => {
+          const r = Array.isArray(allData[dt]) && allData[dt][t];
+          if (r) { cust += Number(r.cust || 0); sales += Number(r.sales || 0); }
+        });
+        prevWeekDates.forEach(dt => {
+          const pr = Array.isArray(allData[dt]) && allData[dt][t];
+          if (pr) { prevSales += Number(pr.sales || 0); }
+        });
+      } else if (currentView === 'monthly') {
+        Object.keys(allData).forEach(dt => {
+          if (dt.startsWith(selectedMonthStr) && Array.isArray(allData[dt])) {
+            const r = allData[dt][t];
+            if (r) { cust += Number(r.cust || 0); sales += Number(r.sales || 0); }
+          }
+        });
+      } else if (currentView === 'range') {
+        Object.keys(allData).forEach(dt => {
+          if (dt >= rangeStartStr && dt <= rangeEndStr && Array.isArray(allData[dt])) {
+            const r = allData[dt][t];
+            if (r) { cust += Number(r.cust || 0); sales += Number(r.sales || 0); }
+          }
+        });
+      }
+      const avg = cust > 0 ? Math.round(sales / cust) : 0;
+      rows.push({ idx: t, name: tenantNames[t], cust, sales, avg, prevSales });
+    }
+
+    const totalCust = rows.reduce((s, r) => s + r.cust, 0);
+    const totalSales = rows.reduce((s, r) => s + r.sales, 0);
+    const totalPrevSales = rows.reduce((s, r) => s + r.prevSales, 0);
+    const totalAvg = totalCust > 0 ? Math.round(totalSales / totalCust) : 0;
+    const maxSales = Math.max(...rows.map(r => r.sales), 1);
+    const maxCust = Math.max(...rows.map(r => r.cust), 1);
+    const maxAvg = Math.max(...rows.map(r => r.avg), 1);
+
+    const rankMetric = sortMode === 'cust' ? 'cust' : (sortMode === 'avg' ? 'avg' : 'sales');
+    const rankedList = [...rows].sort((a, b) => b[rankMetric] - a[rankMetric]);
+    const rankMap = {};
+    rankedList.forEach((r, i) => {
+      rankMap[r.idx] = r[rankMetric] > 0 ? i + 1 : '-';
+    });
+
+    let displayRows = [...rows];
+    if (sortMode === 'sales') displayRows.sort((a, b) => b.sales - a.sales);
+    else if (sortMode === 'cust') displayRows.sort((a, b) => b.cust - a.cust);
+    else if (sortMode === 'avg') displayRows.sort((a, b) => b.avg - a.avg);
+
+    let periodNavHtml = '';
+    if (currentView === 'daily') {
+      const label = `${focusDateStr.slice(5).replace('-', '/')} (${DAY_LABELS[activeDayIdx]})`;
+      periodNavHtml = `
+        <div class="comp-period-nav">
+          <button class="mini-nav" onclick="shiftPeriod(-1)">◀</button>
+          <span>${label}</span>
+          <button class="mini-nav" onclick="shiftPeriod(1)">▶</button>
+        </div>
+      `;
+    } else if (currentView === 'weekly') {
+      const label = `${weekDates[0].slice(5).replace('-', '/')}〜${weekDates[6].slice(5).replace('-', '/')}`;
+      periodNavHtml = `
+        <div class="comp-period-nav">
+          <button class="mini-nav" onclick="shiftPeriod(-1)">◀</button>
+          <span>${label}</span>
+          <button class="mini-nav" onclick="shiftPeriod(1)">▶</button>
+        </div>
+      `;
+    } else if (currentView === 'monthly') {
+      const [y, m] = selectedMonthStr.split('-');
+      periodNavHtml = `
+        <div class="comp-period-nav">
+          <button class="mini-nav" onclick="shiftPeriod(-1)">◀</button>
+          <span>${y}年${Number(m)}月度</span>
+          <button class="mini-nav" onclick="shiftPeriod(1)">▶</button>
+        </div>
+      `;
+    } else {
+      periodNavHtml = `
+        <div class="range-inputs">
+          <input type="date" value="${rangeStartStr}" onchange="onRangeChange('start', this.value)">
+          <span>〜</span>
+          <input type="date" value="${rangeEndStr}" onchange="onRangeChange('end', this.value)">
+        </div>
+      `;
+    }
+
+    let dailyInsightHtml = '';
+    if (currentView === 'daily') {
+      const dowStats = computeDowStats();
+      const curDowStat = dowStats[activeDayIdx];
+      let badgeHtml = `<span class="normal-badge">${DAY_LABELS[activeDayIdx]}曜平均: データ蓄積中</span>`;
+      if (curDowStat && curDowStat.avgSales > 0 && totalSales > 0) {
+        const ratio = Math.round((totalSales / curDowStat.avgSales) * 100);
+        const diffPct = ratio - 100;
+        if (ratio >= 115) {
+          badgeHtml = `<span class="hot-badge">🔥 好調日！${DAY_LABELS[activeDayIdx]}曜平均比 +${diffPct}% (平均¥${curDowStat.avgSales.toLocaleString()})</span>`;
+        } else {
+          const s = diffPct >= 0 ? `+${diffPct}%` : `${diffPct}%`;
+          badgeHtml = `<span class="normal-badge">${DAY_LABELS[activeDayIdx]}曜平均比 ${s} (平均¥${curDowStat.avgSales.toLocaleString()})</span>`;
+        }
+      }
+      const memoVal = dailyMemos[focusDateStr] || '';
+      dailyInsightHtml = `
+        <div class="insight-card">
+          <div class="insight-header">
+            <span style="font-size:11.5px; font-weight:800;">🔍 要因チェック（イベント・船便）</span>
+            ${badgeHtml}
+          </div>
+          <div class="ext-links-grid">
+            <a class="ext-link-btn" href="https://toyosaki.iias.jp/event/" target="_blank" rel="noopener noreferrer">🏬 イーアス沖縄豊崎</a>
+            <a class="ext-link-btn" href="https://www.ashibinaa.com/events.html" target="_blank" rel="noopener noreferrer">🛍️ あしびなーイベント</a>
+            <a class="ext-link-btn" href="https://kumarisu-cruise.com/naha-port/" target="_blank" rel="noopener noreferrer">🛳️ 那覇クルーズ(若狭)</a>
+            <a class="ext-link-btn" href="https://kumarisu-cruise.com/naha-port2/" target="_blank" rel="noopener noreferrer">🚢 那覇第二バース(新港)</a>
+          </div>
+          <div class="memo-row">
+            <input type="text" class="memo-input" value="${escapeHtml(memoVal)}"
+                   placeholder="例: MSCベリッシマ入港 / あしびなーセール 等"
+                   onchange="onMemoChange('${focusDateStr}', this.value)">
+          </div>
+        </div>
+      `;
+    }
+
+    const sortLabelMap = {
+      default: '店舗順（順位は売上基準）',
+      sales: '売上順',
+      cust: '客数順',
+      avg: '客単価順'
+    };
+
+    let bodyContentHtml = '';
+    if (dowAnalysisMode) {
+      const dowStats = computeDowStats();
+      const maxDowAvg = Math.max(...dowStats.map(d => d.avgSales), 1);
+
+      const dowBarsHtml = dowStats.map(d => {
+        const w = d.avgSales > 0 ? Math.round((d.avgSales / maxDowAvg) * 100) : 0;
+        return `
+          <div class="bar-item">
+            <div class="bar-meta">
+              <div class="bar-label">${d.label}曜日 <span style="color:var(--muted); font-size:10.5px;">(${d.days}日分)</span></div>
+              <div class="bar-val">平均 ¥${d.avgSales.toLocaleString()} / ${d.avgCust.toLocaleString()}人</div>
+            </div>
+            <div class="bar-track"><div class="bar-fill" style="width:${w}%;"></div></div>
+          </div>
+        `;
+      }).join('');
+
+      const hotDays = [];
+      dowStats.forEach(d => {
+        if (d.days >= 2 && d.avgSales > 0) {
+          d.records.forEach(rec => {
+            const ratio = (rec.sales / d.avgSales) * 100;
+            if (ratio >= 115) {
+              hotDays.push({
+                date: rec.date,
+                dow: d.label,
+                sales: rec.sales,
+                cust: rec.cust,
+                plusPct: Math.round(ratio - 100),
+                memo: dailyMemos[rec.date] || ''
+              });
+            }
+          });
+        }
+      });
+      hotDays.sort((a, b) => b.plusPct - a.plusPct);
+
+      const hotDaysListHtml = hotDays.length > 0
+        ? hotDays.map(h => `
+            <div style="padding:6px 0; border-bottom:1px solid #f0f0f0; font-size:12px;">
+              <div style="display:flex; justify-content:space-between; font-weight:800;">
+                <span>🔥 ${h.date.slice(5).replace('-', '/')} (${h.dow}) <span class="diff-up">+${h.plusPct}%</span></span>
+                <span>¥${h.sales.toLocaleString()} / ${h.cust.toLocaleString()}人</span>
+              </div>
+              <div style="font-size:11px; color:${h.memo ? '#202124' : '#80868b'}; margin-top:2px;">
+                📝 ${h.memo ? escapeHtml(h.memo) : 'メモ未登録（日別比較からイベント・船便をメモできます）'}
+              </div>
+            </div>
+          `).join('')
+        : `<p style="font-size:12px; color:var(--muted); margin:4px 0;">同じ曜日のデータが2週分以上たまると、平均比+15%以上の好調日が自動表示されます。</p>`;
+
+      bodyContentHtml = `
+        <div class="chart-card">
+          <div class="chart-header-row">
+            <span>📅 曜日別の傾向分析（全蓄積データ平均）</span>
+          </div>
+          ${dowBarsHtml}
+        </div>
+        <div class="insight-card">
+          <div class="insight-header">
+            <strong style="font-size:12.5px;">🔥 曜日平均を大きく上回った好調日</strong>
+          </div>
+          <div class="ext-links-grid">
+            <a class="ext-link-btn" href="https://toyosaki.iias.jp/event/" target="_blank" rel="noopener noreferrer">🏬 イーアス沖縄豊崎</a>
+            <a class="ext-link-btn" href="https://www.ashibinaa.com/events.html" target="_blank" rel="noopener noreferrer">🛍️ あしびなーイベント</a>
+            <a class="ext-link-btn" href="https://kumarisu-cruise.com/naha-port/" target="_blank" rel="noopener noreferrer">🛳️ 那覇クルーズ(若狭)</a>
+            <a class="ext-link-btn" href="https://kumarisu-cruise.com/naha-port2/" target="_blank" rel="noopener noreferrer">🚢 那覇第二バース(新港)</a>
+          </div>
+          ${hotDaysListHtml}
+        </div>
+      `;
+    } else if (chartMode) {
+      const barItemsHtml = displayRows.map(r => {
+        const rank = rankMap[r.idx];
+        const rankClass = rank === 1 ? 'top1' : (rank === 2 ? 'top2' : (rank === 3 ? 'top3' : ''));
+        let pctWidth = 0;
+        let valText = '';
+        let barClass = '';
+        if (sortMode === 'cust') {
+          pctWidth = Math.round((r.cust / maxCust) * 100);
+          valText = `${r.cust.toLocaleString()}人`;
+          barClass = 'cust-bar';
+        } else if (sortMode === 'avg') {
+          pctWidth = Math.round((r.avg / maxAvg) * 100);
+          valText = `¥${r.avg.toLocaleString()}`;
+          barClass = 'avg-bar';
+        } else {
+          pctWidth = Math.round((r.sales / maxSales) * 100);
+          const share = totalSales > 0 ? ((r.sales / totalSales) * 100).toFixed(1) : '0.0';
+          valText = `¥${r.sales.toLocaleString()} (${share}%)`;
+        }
+        return `
+          <div class="bar-item">
+            <div class="bar-meta">
+              <div class="bar-label"><span class="rank-badge ${rankClass}">${rank}</span>${escapeHtml(r.name)}</div>
+              <div class="bar-val">${valText}</div>
+            </div>
+            <div class="bar-track">
+              <div class="bar-fill ${barClass}" style="width:${pctWidth}%;"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      bodyContentHtml = `
+        ${dailyInsightHtml}
+        <div class="chart-card">
+          <div class="chart-header-row">
+            <span>📈 グラフ表示（${sortLabelMap[sortMode]}）</span>
+            <span style="color:var(--muted); font-size:11px;">合計: ¥${totalSales.toLocaleString()} / ${totalCust.toLocaleString()}人</span>
+          </div>
+          ${barItemsHtml}
+        </div>
+      `;
+    } else {
+      const diffPrefix = currentView === 'daily' ? '前日比 ' : (currentView === 'weekly' ? '先週比 ' : '');
+
+      let tableRowsHtml = displayRows.map(r => {
+        const rank = rankMap[r.idx];
+        const rankClass = rank === 1 ? 'top1' : (rank === 2 ? 'top2' : (rank === 3 ? 'top3' : ''));
+        const sharePct = totalSales > 0 ? ((r.sales / totalSales) * 100).toFixed(1) : '0.0';
+        const barWidth = totalSales > 0 ? Math.round((r.sales / maxSales) * 100) : 0;
+        const clickable = currentView === 'weekly' ? `onclick="toggleExpandTenant(${r.idx})" style="cursor:pointer;"` : '';
+        const diffHtml = (currentView === 'daily' || currentView === 'weekly')
+          ? formatDiffBadge(r.sales, r.prevSales, '')
+          : '';
+
+        let html = `
+          <tr ${clickable}>
+            <td>
+              <span class="rank-badge ${rankClass}">${rank}</span>${escapeHtml(r.name)}
+              <div class="share-bar-wrap"><div class="share-bar-fill" style="width:${barWidth}%;"></div></div>
+            </td>
+            <td>
+              ¥${r.sales.toLocaleString()}
+              <span class="sub-metric">構成比 ${sharePct}% ${diffHtml}</span>
+            </td>
+            <td>${r.cust.toLocaleString()}<span class="sub-metric">人</span></td>
+            <td>¥${r.avg.toLocaleString()}</td>
+          </tr>
+        `;
+
+        if (currentView === 'weekly' && expandedTenantIdx === r.idx) {
+          const miniCards = weekDates.map((dt, dIdx) => {
+            const rec = (Array.isArray(allData[dt]) && allData[dt][r.idx]) || { cust: 0, sales: 0 };
+            const s = Number(rec.sales || 0);
+            const c = Number(rec.cust || 0);
+            return `
+              <div class="mini-day-card">
+                <div>${DAY_LABELS[dIdx]}</div>
+                <strong>${s >= 10000 ? (s / 10000).toFixed(1) + '万' : s.toLocaleString()}</strong>
+                <span style="color:#666;">${c}人</span>
+              </div>
+            `;
+          }).join('');
+          html += `
+            <tr class="detail-subrow">
+              <td colspan="4"><div class="mini-days-grid">${miniCards}</div></td>
+            </tr>
+          `;
+        }
+        return html;
+      }).join('');
+
+      const totalDiffHtml = (currentView === 'daily' || currentView === 'weekly')
+        ? formatDiffBadge(totalSales, totalPrevSales, diffPrefix)
+        : '';
+
+      const hintHtml = currentView === 'weekly'
+        ? `<div style="font-size:11px; color:#5f6368; margin-bottom:4px; font-weight:700;">※店舗行をタップすると月〜日の日別内訳を開きます（${sortLabelMap[sortMode]}）</div>`
+        : `<div style="font-size:11px; color:#5f6368; margin-bottom:4px; font-weight:700;">※現在の並び順：${sortLabelMap[sortMode]}</div>`;
+
+      bodyContentHtml = `
+        ${dailyInsightHtml}
+        ${hintHtml}
+        <table class="comp-table">
+          <thead>
+            <tr>
+              <th>順位 / テナント</th>
+              <th class="${sortMode === 'sales' ? 'active-sort-col' : ''}">売上 / 構成比</th>
+              <th class="${sortMode === 'cust' ? 'active-sort-col' : ''}">客数</th>
+              <th class="${sortMode === 'avg' ? 'active-sort-col' : ''}">客単価</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${tableRowsHtml}
+            <tr class="total-row">
+              <td>全${tCount}店舗 合計</td>
+              <td>¥${totalSales.toLocaleString()}<span class="sub-metric">${totalDiffHtml}</span></td>
+              <td>${totalCust.toLocaleString()}人</td>
+              <td>¥${totalAvg.toLocaleString()}</td>
+            </tr>
+          </tbody>
+        </table>
+      `;
+    }
+
+    mainEl.innerHTML = `
+      <div class="comp-toolbar">
+        ${periodNavHtml}
+        <div class="comp-controls-right">
+          <select class="sort-select" onchange="changeSort(this.value)">
+            <option value="default" ${sortMode === 'default' ? 'selected' : ''}>店舗順</option>
+            <option value="sales" ${sortMode === 'sales' ? 'selected' : ''}>売上高い順</option>
+            <option value="cust" ${sortMode === 'cust' ? 'selected' : ''}>客数多い順</option>
+            <option value="avg" ${sortMode === 'avg' ? 'selected' : ''}>客単価高い順</option>
+          </select>
+          <button class="pill-btn ${chartMode ? 'active' : ''}" onclick="toggleChartMode()">📈 グラフ</button>
+          <button class="pill-btn ${dowAnalysisMode ? 'active' : ''}" onclick="toggleDowAnalysis()">📅 曜日分析</button>
+          <button class="pill-btn report" onclick="copyDailyReport()">📋 日報</button>
+        </div>
+      </div>
+      ${bodyContentHtml}
+    `;
+  }
+
+  function copyDailyReport() {
+    const weekDates = getWeekDateStrings(currentMondayStr);
+    const focusDateStr = weekDates[activeDayIdx];
+    const tCount = tenantNames.length;
+
+    let title = '';
+    const rows = [];
+    for (let t = 0; t < tCount; t++) {
+      let cust = 0, sales = 0;
+      if (currentView === 'weekly' || currentView === 'input') {
+        title = `【週間売上報告】${weekDates[0].slice(5).replace('-', '/')}〜${weekDates[6].slice(5).replace('-', '/')}`;
+        weekDates.forEach(dt => {
+          const r = Array.isArray(allData[dt]) && allData[dt][t];
+          if (r) { cust += Number(r.cust || 0); sales += Number(r.sales || 0); }
+        });
+      } else if (currentView === 'monthly') {
+        const [y, m] = selectedMonthStr.split('-');
+        title = `【月間売上報告】${y}年${Number(m)}月度`;
+        Object.keys(allData).forEach(dt => {
+          if (dt.startsWith(selectedMonthStr) && Array.isArray(allData[dt])) {
+            const r = allData[dt][t];
+            if (r) { cust += Number(r.cust || 0); sales += Number(r.sales || 0); }
+          }
+        });
+      } else if (currentView === 'range') {
+        title = `【期間売上報告】${rangeStartStr.slice(5).replace('-', '/')}〜${rangeEndStr.slice(5).replace('-', '/')}`;
+        Object.keys(allData).forEach(dt => {
+          if (dt >= rangeStartStr && dt <= rangeEndStr && Array.isArray(allData[dt])) {
+            const r = allData[dt][t];
+            if (r) { cust += Number(r.cust || 0); sales += Number(r.sales || 0); }
+          }
+        });
+      } else {
+        title = `【日別売上報告】${focusDateStr.slice(5).replace('-', '/')} (${DAY_LABELS[activeDayIdx]})`;
+        const r = Array.isArray(allData[focusDateStr]) && allData[focusDateStr][t];
+        if (r) { cust = Number(r.cust || 0); sales = Number(r.sales || 0); }
+      }
+      rows.push({ name: tenantNames[t], sales, cust });
+    }
+
+    const totalSales = rows.reduce((s, r) => s + r.sales, 0);
+    const totalCust = rows.reduce((s, r) => s + r.cust, 0);
+    const totalAvg = totalCust > 0 ? Math.round(totalSales / totalCust) : 0;
+    const top3 = [...rows].sort((a, b) => b.sales - a.sales).slice(0, 3);
+
+    const memoLine = (currentView === 'daily' && dailyMemos[focusDateStr])
+      ? `\n📝 メモ：${dailyMemos[focusDateStr]}`
+      : '';
+
+    const text = [
+      title,
+      `・全${tCount}店舗 売上合計：¥${totalSales.toLocaleString()}`,
+      `・客数合計：${totalCust.toLocaleString()}人（客単価：¥${totalAvg.toLocaleString()}）`,
+      `【売上上位3店舗】`,
+      ...top3.map((r, i) => `${i + 1}位 ${r.name}：¥${r.sales.toLocaleString()}（${r.cust.toLocaleString()}人）`),
+      memoLine
+    ].filter(Boolean).join('\n');
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => {
+        alert('LINE・チャット貼り付け用の報告文をコピーしました！\n\n' + text);
+      }).catch(() => {
+        alert(text);
+      });
+    } else {
+      alert(text);
+    }
+  }
+
+  function openModal() {
+    renderTenantEditList();
+    document.getElementById('modalBackdrop').classList.add('open');
+  }
+
+  function renderTenantEditList() {
+    document.getElementById('tenantCountHeading').textContent = `🏪 テナント管理（${tenantNames.length}店舗）`;
+    const editArea = document.getElementById('tenantNameEditList');
+    editArea.innerHTML = '';
+    tenantNames.forEach((name, idx) => {
+      const row = document.createElement('div');
+      row.className = 'tenant-edit-row';
+      row.innerHTML = `
+        <span style="width:22px;font-weight:800;font-size:12px;">${idx + 1}.</span>
+        <input type="text" value="${escapeHtml(name)}" onchange="onNameChange(${idx}, this.value)">
+        <button class="order-btn" onclick="moveTenant(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>↑</button>
+        <button class="order-btn" onclick="moveTenant(${idx}, 1)" ${idx === tenantNames.length - 1 ? 'disabled' : ''}>↓</button>
+        <button class="del-btn" onclick="removeTenant(${idx})">削除</button>
+      `;
+      editArea.appendChild(row);
+    });
+  }
+
+  function closeModal() {
+    document.getElementById('modalBackdrop').classList.remove('open');
+    render();
+  }
+
+  function onNameChange(idx, val) {
+    tenantNames[idx] = String(val || '').trim() || `テナント${idx + 1}`;
+    saveNames();
+  }
+
+  function addTenant() {
+    tenantNames.push(`テナント${tenantNames.length + 1}`);
+    Object.keys(allData).forEach(dt => {
+      if (Array.isArray(allData[dt])) {
+        allData[dt].push({ cust: null, sales: null });
+      }
+    });
+    saveNames();
+    saveData();
+    renderTenantEditList();
+  }
+
+  function removeTenant(idx) {
+    if (tenantNames.length <= 1) {
+      alert('最低1店舗は残す必要があります。');
+      return;
+    }
+    if (!confirm(`「${tenantNames[idx]}」を削除しますか？（この店舗の過去データも削除されます）`)) return;
+    tenantNames.splice(idx, 1);
+    Object.keys(allData).forEach(dt => {
+      if (Array.isArray(allData[dt]) && allData[dt].length > idx) {
+        allData[dt].splice(idx, 1);
+      }
+    });
+    if (activeTenantIdx >= tenantNames.length) activeTenantIdx = 0;
+    saveNames();
+    saveData();
+    renderTenantEditList();
+  }
+
+  function moveTenant(idx, dir) {
+    const target = idx + dir;
+    if (target < 0 || target >= tenantNames.length) return;
+    const tmpName = tenantNames[idx];
+    tenantNames[idx] = tenantNames[target];
+    tenantNames[target] = tmpName;
+
+    Object.keys(allData).forEach(dt => {
+      if (Array.isArray(allData[dt])) {
+        while (allData[dt].length < tenantNames.length) {
+          allData[dt].push({ cust: null, sales: null });
+        }
+        const tmpRec = allData[dt][idx];
+        allData[dt][idx] = allData[dt][target];
+        allData[dt][target] = tmpRec;
+      }
+    });
+    saveNames();
+    saveData();
+    renderTenantEditList();
+  }
+
+  function buildBackupPayload() {
+    return JSON.stringify({
+      version: 3,
+      exportedAt: new Date().toISOString(),
+      tenantNames,
+      allData,
+      dailyMemos
+    }, null, 2);
+  }
+
+  function exportBackupToText() {
+    document.getElementById('backupTextArea').value = buildBackupPayload();
+  }
+
+  function copyBackupJSON() {
+    const json = buildBackupPayload();
+    document.getElementById('backupTextArea').value = json;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(json).then(() => {
+        alert('バックアップデータをコピーしました。メモアプリなどに貼り付けて保管できます。');
+      }).catch(() => {
+        alert('テキスト欄にバックアップを表示しました。全選択してコピーしてください。');
+      });
+    } else {
+      alert('テキスト欄にバックアップを表示しました。全選択してコピーしてください。');
+    }
+  }
+
+  function downloadBackupJSON() {
+    const json = buildBackupPayload();
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `テナントバックアップ_${todayStr}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function applyBackupJSONString(rawText) {
+    try {
+      const parsed = JSON.parse(rawText);
+      if (!parsed || typeof parsed !== 'object' || !parsed.allData || typeof parsed.allData !== 'object') {
+        alert('バックアップデータの形式が正しくありません。');
+        return;
+      }
+      if (!confirm('現在のデータをバックアップの内容で上書き復元しますか？')) return;
+
+      allData = parsed.allData;
+      if (Array.isArray(parsed.tenantNames) && parsed.tenantNames.length >= 1) {
+        tenantNames = parsed.tenantNames.map((n, i) => String(n || `テナント${i + 1}`));
+        saveNames();
+      }
+      if (parsed.dailyMemos && typeof parsed.dailyMemos === 'object') {
+        dailyMemos = parsed.dailyMemos;
+        saveMemos();
+      }
+      saveData();
+      renderTenantEditList();
+      render();
+      alert('データを復元しました。');
+    } catch (e) {
+      alert('JSONの読み込みに失敗しました。内容を確認してください。');
+    }
+  }
+
+  function restoreFromTextArea() {
+    const val = document.getElementById('backupTextArea').value.trim();
+    if (!val) {
+      alert('復元するバックアップJSONを貼り付けてください。');
+      return;
+    }
+    applyBackupJSONString(val);
+  }
+
+  function handleBackupFile(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      document.getElementById('backupTextArea').value = String(reader.result || '');
+      applyBackupJSONString(String(reader.result || ''));
+    };
+    reader.readAsText(file);
+    event.target.value = '';
+  }
+
+  function copyWeekTSV() {
+    const weekDates = getWeekDateStrings(currentMondayStr);
+    const header = ['テナント', ...DAY_LABELS.flatMap(d => [`${d}売上`, `${d}客数`])];
+    const lines = [header.join('\t')];
+
+    for (let t = 0; t < tenantNames.length; t++) {
+      const rowVals = [tenantNames[t]];
+      for (let d = 0; d < 7; d++) {
+        const r = ensureDayRecord(weekDates[d], t);
+        rowVals.push(r.sales ?? 0, r.cust ?? 0);
+      }
+      lines.push(rowVals.join('\t'));
+    }
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(lines.join('\n')).then(() => {
+        alert('表示中の週（月〜日）の表データをコピーしました。\nExcelやスプレッドシートにそのまま貼り付けできます。');
+      }).catch(() => {});
+    }
+  }
+
+  function downloadCSV() {
+    const lines = ['日付,曜日,テナント番号,テナント名,売上,客数,要因メモ'];
+    const sortedDates = Object.keys(allData).sort();
+    sortedDates.forEach(dt => {
+      const dow = parseDate(dt).getDay();
+      const wLabel = ['日', '月', '火', '水', '木', '金', '土'][dow];
+      const memo = (dailyMemos[dt] || '').replace(/"/g, '""');
+      if (Array.isArray(allData[dt])) {
+        allData[dt].forEach((r, idx) => {
+          if (r && (r.cust !== null || r.sales !== null)) {
+            const tName = (tenantNames[idx] || `テナント${idx + 1}`).replace(/"/g, '""');
+            lines.push(`${dt},${wLabel},${idx + 1},"${tName}",${r.sales ?? 0},${r.cust ?? 0},"${memo}"`);
+          }
+        });
+      }
+    });
+    const bom = new Uint8Array([0xEF, 0xBB, 0xBF]);
+    const blob = new Blob([bom, lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `テナント集計_${currentMondayStr}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+  }
+
+  render();
+</script>
+</body>
+</html>
