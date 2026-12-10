@@ -570,22 +570,23 @@
   .diff-up { color: var(--up); font-weight: 800; }
   .diff-down { color: var(--down); font-weight: 800; }
 
-  /* === 3. 鳥玉専用・時間帯別（10〜20時）スタイル === */
+  /* === 3. 鳥玉専用・時間帯別（10〜20時）＆タグ関連ページスタイル === */
   .tt-subtabs {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 5px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
     margin-bottom: 8px;
   }
   .tt-subtab-btn {
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: 7px;
-    padding: 7px 4px;
-    font-size: 11.5px;
+    padding: 7px 2px;
+    font-size: 11px;
     font-weight: 800;
     color: var(--muted);
     text-align: center;
+    white-space: nowrap;
   }
   .tt-subtab-btn.active {
     background: var(--toritama-accent);
@@ -687,6 +688,18 @@
     font-size: 11px;
     font-weight: 800;
     margin: 2px;
+  }
+  .tag-ref-box {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-radius: 7px;
+    padding: 7px 9px;
+    margin-bottom: 8px;
+    font-size: 11.5px;
+  }
+  .holiday-row-hit {
+    background: #fef3c7 !important;
+    font-weight: 900;
   }
 
   /* グラフ表示カード */
@@ -1007,12 +1020,15 @@
     </div>
     <div class="modal-body">
       <div style="margin-bottom:14px;">
-        <strong>📊 データ出力・日報コピー</strong>
-        <p style="font-size:12px; color:#555; margin:4px 0 8px;">表示中の週の表コピー、全データCSV保存、またはLINE/チャット用日報を作成します。</p>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button class="btn primary" style="flex:1;" onclick="copyWeekTSV()">この週をコピー</button>
-          <button class="btn" style="flex:1;" onclick="downloadCSV()">全データCSV</button>
+        <strong>📊 データ出力・分析用コピー</strong>
+        <p style="font-size:12px; color:#555; margin:4px 0 8px;">チャット貼り付け用の分析テキスト、週間表コピー、全データCSV、または日報を作成します。</p>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;">
+          <button class="btn primary" style="flex:1;" onclick="copyAnalysisBundleText()">📋 分析まとめコピー</button>
           <button class="btn" style="flex:1;" onclick="copyDailyReport()">📋 日報コピー</button>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn" style="flex:1;" onclick="copyWeekTSV()">この週をコピー</button>
+          <button class="btn" style="flex:1;" onclick="downloadCSV()">全データCSV</button>
         </div>
       </div>
 
@@ -1083,6 +1099,110 @@
     '雨天・天候'
   ];
 
+  // 台湾・中国 主な大型連休・祝日早見データ（2026〜2027年・現場編集追記可）
+  const DEFAULT_OVERSEAS_HOLIDAYS = [
+    { start: '2026-02-14', end: '2026-02-23', region: '台湾・中国', name: '春節（旧正月）大型連休' },
+    { start: '2026-02-27', end: '2026-03-01', region: '台湾', name: '平和記念日 3連休' },
+    { start: '2026-04-03', end: '2026-04-06', region: '台湾・中国', name: '清明節・児童節 連休' },
+    { start: '2026-05-01', end: '2026-05-05', region: '中国', name: '労働節（メーデー）連休' },
+    { start: '2026-06-19', end: '2026-06-21', region: '台湾・中国', name: '端午節 3連休' },
+    { start: '2026-09-25', end: '2026-09-28', region: '台湾・中国', name: '中秋節・教師節 連休' },
+    { start: '2026-10-01', end: '2026-10-07', region: '中国', name: '国慶節 大型連休' },
+    { start: '2026-10-09', end: '2026-10-11', region: '台湾', name: '国慶日（双十節）3連休' },
+    { start: '2027-01-01', end: '2027-01-03', region: '台湾・中国', name: '元旦 連休' },
+    { start: '2027-02-05', end: '2027-02-14', region: '台湾・中国', name: '春節（旧正月）大型連休' },
+    { start: '2027-02-27', end: '2027-03-01', region: '台湾', name: '平和記念日 3連休' },
+    { start: '2027-04-03', end: '2027-04-06', region: '台湾・中国', name: '清明節 連休' },
+    { start: '2027-05-01', end: '2027-05-05', region: '中国', name: '労働節 連休' },
+    { start: '2027-06-09', end: '2027-06-11', region: '台湾・中国', name: '端午節 連休' },
+    { start: '2027-09-15', end: '2027-09-17', region: '台湾・中国', name: '中秋節 連休' },
+    { start: '2027-10-01', end: '2027-10-11', region: '中国・台湾', name: '国慶節・双十節 連続シーズン' }
+  ];
+
+  // タグ別 関連情報＆外部リンク定義
+  const TAG_RESOURCE_MAP = {
+    '95番・空港バス': {
+      title: '🚌 95番・空港バス運行＆アクセス早見',
+      summary: '那覇空港〜あしびなー〜イーアス沖縄豊崎を結ぶ95番・TK02等の発着時間帯（特に14〜16時台の到着波・帰り便前）を確認します。',
+      tips: [
+        '95番（空港あしびなー線）：那覇空港〜あしびなー〜イーアス豊崎直通',
+        'TK02（ウミカジライナー）：那覇空港〜瀬長島〜あしびなー〜イーアス豊崎',
+        '55番・56番・98番：那覇バスターミナル・豊見城方面からの路線バス'
+      ],
+      links: [
+        { label: '🚌 のりものNAVI沖縄（バス時刻・運行）', url: 'https://www.busnavi-okinawa.com/' },
+        { label: '🏬 イーアス豊崎 アクセス・バス案内', url: 'https://toyosaki.iias.jp/access/' }
+      ]
+    },
+    '台湾・中国連休': {
+      title: '🌏 台湾・中国 連休・インバウンドカレンダー',
+      summary: '春節・清明節・労働節・端午節・中秋節・国慶節などの連休は、沖縄南部・イーアス・あしびなーへの個人・団体来館が急増します。',
+      tips: [
+        '連休初日〜中日は14〜16時台の遅めランチ・軽食需要が跳ねやすい傾向',
+        'クルーズ入港と重なる日は11〜15時台が連続ピークになりやすい'
+      ],
+      links: [
+        { label: '🇹🇼 台湾 行政機関カレンダー確認', url: 'https://www.dgpa.gov.tw/' },
+        { label: '🛳️ 那覇クルーズ入港予定と併せて確認', url: 'https://kumarisu-cruise.com/naha-port/' }
+      ]
+    },
+    '雨天・天候': {
+      title: '☔ 沖縄の天気・雨雲レーダー・館内回遊チェック',
+      summary: '急なスコールや雨天時は、屋外（美らSUNビーチ・あしびなー屋外通路）から屋内型モールであるイーアス沖縄豊崎へ人が流れやすくなります。',
+      tips: [
+        '14〜16時台の急な雨・雷雨時は館内滞留時間が延びて飲食・軽食が増加',
+        '台風接近前日（買い出し・観光客の予定変更）と直撃日の落差に注意'
+      ],
+      links: [
+        { label: '🌤️ 気象庁｜沖縄本島地方の天気予報', url: 'https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=471000' },
+        { label: '🌧️ 気象庁｜沖縄本島 雨雲の動き', url: 'https://www.jma.go.jp/bosai/nowc/#lat:26.158/lon:127.656/zoom:10/' }
+      ]
+    },
+    'クルーズ入港': {
+      title: '🛳️ 那覇港クルーズ船 入港・帰船スケジュール',
+      summary: '大型客船の入港日は、午前到着→南部観光・アウトレット→14〜16時台にイーアス立ち寄り→帰船の流れが発生します。',
+      tips: [
+        '若狭バース（那覇クルーズターミナル）と第二バース（新港ふ頭）の両方を確認',
+        '出港時刻の2〜3時間前（14〜16時台）が豊崎エリアのピークになりやすい'
+      ],
+      links: [
+        { label: '🛳️ 那覇クルーズ(若狭バース)', url: 'https://kumarisu-cruise.com/naha-port/' },
+        { label: '🚢 那覇第二バース(新港ふ頭)', url: 'https://kumarisu-cruise.com/naha-port2/' }
+      ]
+    },
+    'イーアス催事': {
+      title: '🏬 イーアス沖縄豊崎 館内イベント・催事',
+      summary: 'センターコート催事・キャラクターショー・週末イベント開催時は、ファミリー層を中心に11〜16時台の回転が上がります。',
+      tips: [
+        'イベント開始前（11〜12時台）と終了直後（14〜16時台）に山ができやすい'
+      ],
+      links: [
+        { label: '🏬 イーアス沖縄豊崎 イベント一覧', url: 'https://toyosaki.iias.jp/event/' }
+      ]
+    },
+    'あしびなー催事': {
+      title: '🛍️ 沖縄アウトレットモール あしびなー催事',
+      summary: 'あしびなーのセール・ポイントアップ・イベント日は、道路向かいのイーアスへの回遊客も連動して増えます。',
+      tips: [
+        '午前〜昼過ぎにあしびなーで買物後、14〜16時台にイーアスへ移動する動線が多い'
+      ],
+      links: [
+        { label: '🛍️ あしびなー イベント・セール情報', url: 'https://www.ashibinaa.com/events.html' }
+      ]
+    },
+    '15時ラッシュ': {
+      title: '⏰ 15時台ラッシュ（14〜16時台ピーク）記録',
+      summary: '通常のランチ（12〜13時台）とは別に、14〜16時台に売上が跳ねた日の要因切り分け用タグです。',
+      tips: [
+        'バス到着・クルーズ帰船前・連休・雨天のどれと重なっているかを併記すると再現性が見えます'
+      ],
+      links: [
+        { label: '🚌 バス運行確認', url: 'https://www.busnavi-okinawa.com/' },
+        { label: '🌧️ 雨雲レーダー確認', url: 'https://www.jma.go.jp/bosai/nowc/#lat:26.158/lon:127.656/zoom:10/' }
+      ]
+    }
+  };
+
   function safeLoadJSON(key, fallback) {
     try {
       const raw = localStorage.getItem(key);
@@ -1105,10 +1225,14 @@
   let rawMemos = safeLoadJSON(STORAGE_KEY_MEMOS, {});
   let dailyMemos = (rawMemos && typeof rawMemos === 'object' && !Array.isArray(rawMemos)) ? rawMemos : {};
 
-  let rawToritama = safeLoadJSON(STORAGE_KEY_TORITAMA_HOURLY, { records: {} });
+  let rawToritama = safeLoadJSON(STORAGE_KEY_TORITAMA_HOURLY, { records: {}, customHolidays: [], busMemo: '' });
   let toritamaHourlyStore = (rawToritama && typeof rawToritama.records === 'object' && rawToritama.records !== null)
-    ? rawToritama
-    : { records: {} };
+    ? {
+        records: rawToritama.records,
+        customHolidays: Array.isArray(rawToritama.customHolidays) ? rawToritama.customHolidays : [],
+        busMemo: typeof rawToritama.busMemo === 'string' ? rawToritama.busMemo : ''
+      }
+    : { records: {}, customHolidays: [], busMemo: '' };
 
   let inputLocked = false;
   try {
@@ -1129,7 +1253,7 @@
   let selectedMonthStr = formatDate(new Date()).slice(0, 7);
 
   // 鳥玉時間帯ビュー状態
-  let ttSubView = 'input'; // 'input' | 'avg' | 'wave'
+  let ttSubView = 'input'; // 'input' | 'avg' | 'wave' | 'links'
   let ttSelectedDate = formatDate(new Date());
   let ttDraftHours = {};
   let ttDraftTags = new Set();
@@ -1137,13 +1261,13 @@
   let ttDraftLoadedFor = '';
   let ttFilterTag = '';
   let ttFilterWeekday = '';
+  let ttResourceTag = '95番・空港バス';
 
   const todayStr = formatDate(new Date());
   const defaultMon = parseDate(getMondayStr(new Date()));
   let rangeStartStr = formatDate(defaultMon);
   let rangeEndStr = todayStr;
 
-  // 店舗名から「鳥玉」のインデックスを自動追尾（初期の未設定時は2番目=index 1）
   function findToritamaTenantIdx() {
     const byName = tenantNames.findIndex(name => String(name || '').includes('鳥玉'));
     if (byName !== -1) return byName;
@@ -1223,6 +1347,18 @@
     try { localStorage.setItem(STORAGE_KEY_TORITAMA_HOURLY, JSON.stringify(toritamaHourlyStore)); } catch (_) {}
   }
 
+  function copyTextSafely(text, successMsg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => {
+        alert(successMsg + '\n\n' + text);
+      }).catch(() => {
+        alert(text);
+      });
+    } else {
+      alert(text);
+    }
+  }
+
   function toggleInputLock() {
     inputLocked = !inputLocked;
     try { localStorage.setItem(STORAGE_KEY_LOCK, inputLocked ? '1' : '0'); } catch (_) {}
@@ -1248,6 +1384,13 @@
     ttSelectedDate = dateStr || formatDate(new Date());
     ttSubView = 'input';
     syncToritamaDraftFromDate(ttSelectedDate, true);
+    currentView = 'toritama';
+    render();
+  }
+
+  function openToritamaTagPage(tag) {
+    if (tag && TAG_RESOURCE_MAP[tag]) ttResourceTag = tag;
+    ttSubView = 'links';
     currentView = 'toritama';
     render();
   }
@@ -1474,11 +1617,58 @@
   }
 
   /* =========================================================
-     鳥玉専用：1時間毎（10〜20時）ロジック＆分析
+     鳥玉専用：1時間毎（10〜20時）＆タグ関連ページ＆コピペ機能
      ========================================================= */
+  function getAllOverseasHolidays() {
+    const custom = Array.isArray(toritamaHourlyStore.customHolidays) ? toritamaHourlyStore.customHolidays : [];
+    return [...DEFAULT_OVERSEAS_HOLIDAYS, ...custom].sort((a, b) => a.start.localeCompare(b.start));
+  }
+
+  function findMatchedHolidays(dateStr) {
+    return getAllOverseasHolidays().filter(h => dateStr >= h.start && dateStr <= h.end);
+  }
+
+  function addCustomOverseasHoliday() {
+    const startEl = document.getElementById('newHolStart');
+    const endEl = document.getElementById('newHolEnd');
+    const regEl = document.getElementById('newHolRegion');
+    const nameEl = document.getElementById('newHolName');
+    if (!startEl || !nameEl) return;
+
+    const start = startEl.value;
+    const end = endEl && endEl.value ? endEl.value : start;
+    const region = regEl ? regEl.value : '台湾・中国';
+    const name = nameEl.value.trim();
+    if (!start || !name) {
+      alert('開始日と連休名を入力してください。');
+      return;
+    }
+    if (!Array.isArray(toritamaHourlyStore.customHolidays)) toritamaHourlyStore.customHolidays = [];
+    toritamaHourlyStore.customHolidays.push({
+      start,
+      end: end < start ? start : end,
+      region,
+      name
+    });
+    saveToritamaStore();
+    render();
+  }
+
+  function removeCustomOverseasHoliday(idx) {
+    if (!Array.isArray(toritamaHourlyStore.customHolidays)) return;
+    toritamaHourlyStore.customHolidays.splice(idx, 1);
+    saveToritamaStore();
+    render();
+  }
+
+  function saveTtBusMemo(val) {
+    toritamaHourlyStore.busMemo = String(val || '');
+    saveToritamaStore();
+  }
+
   function getTtDateMeta(dateStr) {
     const dt = parseDate(dateStr);
-    const w = dt.getDay(); // 0:日 .. 6:土
+    const w = dt.getDay();
     const d = dt.getDate();
     const nth = Math.ceil(d / 7);
     return {
@@ -1566,8 +1756,12 @@
   }
 
   function toggleTtTag(tag) {
-    if (ttDraftTags.has(tag)) ttDraftTags.delete(tag);
-    else ttDraftTags.add(tag);
+    if (ttDraftTags.has(tag)) {
+      ttDraftTags.delete(tag);
+    } else {
+      ttDraftTags.add(tag);
+      if (TAG_RESOURCE_MAP[tag]) ttResourceTag = tag;
+    }
     render();
   }
 
@@ -1599,7 +1793,6 @@
     };
     saveToritamaStore();
 
-    // 希望時：鳥玉の日別売上セルにも合計金額を反映
     if (syncDailySalesAlso) {
       const ttIdx = findToritamaTenantIdx();
       if (ttIdx >= 0) {
@@ -1673,6 +1866,201 @@
     };
   }
 
+  // チャット貼り付け用：鳥玉時間帯（選択日＋直近蓄積・▲印・タグ）コピー
+  function copyToritamaHourlyForChat() {
+    const meta = getTtDateMeta(ttSelectedDate);
+    const analytics = computeToritamaAnalytics();
+    const curEnriched = analytics.enriched.find(r => r.date === ttSelectedDate);
+
+    const draftSum = TT_HOURS.reduce((acc, h) => acc + Number(ttDraftHours[h] || 0), 0);
+    const hourLines = TT_HOURS.map(h => {
+      const val = Number(ttDraftHours[h] || 0);
+      const det = curEnriched && curEnriched.hourDetails ? curEnriched.hourDetails[h] : null;
+      const avg = det && det.avg > 0 ? det.avg : 0;
+      const spikeMark = (det && det.spiked) || (avg > 0 && val >= avg * TT_SPIKE_RATIO) ? ' [▲跳ね]' : '';
+      const focusMark = TT_CORE_FOCUS.has(h) ? '★' : '';
+      return `${h}時台${focusMark}: ¥${val.toLocaleString()}${avg > 0 ? ` (曜平均¥${avg.toLocaleString()})` : ''}${spikeMark}`;
+    });
+
+    const matchedHol = findMatchedHolidays(ttSelectedDate);
+    const tagsArr = Array.from(ttDraftTags);
+    const recentRecords = analytics.enriched.slice(-7).map(r => {
+      const sp = r.spikedHours.length ? `▲${r.spikedHours.join(',')}` : '跳ねなし';
+      const tg = r.tags && r.tags.length ? r.tags.join('/') : 'タグなし';
+      return `- ${r.date}(${r.nthLabel}) 合計¥${Number(r.total || 0).toLocaleString()} | ${sp} | [${tg}] ${r.note || ''}`;
+    });
+
+    const text = [
+      `【鳥玉 時間帯別計測データ（チャット分析用）】`,
+      `対象日: ${ttSelectedDate} (${meta.nthLabel}) / 合計: ¥${draftSum.toLocaleString()}`,
+      matchedHol.length ? `海外連休該当: ${matchedHol.map(m => `${m.region}:${m.name}`).join(' / ')}` : '',
+      `タグ: ${tagsArr.length ? tagsArr.join(', ') : '未選択'}`,
+      ttDraftNote ? `メモ: ${ttDraftNote}` : '',
+      `--- 10〜20時 内訳 ---`,
+      ...hourLines,
+      recentRecords.length ? `--- 直近の蓄積日（最大7件） ---` : '',
+      ...recentRecords
+    ].filter(Boolean).join('\n');
+
+    copyTextSafely(text, '鳥玉の時間帯データをコピーしました。チャットに貼り付けてください。');
+  }
+
+  // チャット貼り付け用：全店舗日別＋鳥玉時間帯まとめコピー
+  function copyAnalysisBundleText() {
+    const weekDates = getWeekDateStrings(currentMondayStr);
+    const focusDateStr = weekDates[activeDayIdx];
+    const tCount = tenantNames.length;
+
+    const allStoreLines = [];
+    for (let t = 0; t < tCount; t++) {
+      let wSales = 0, wCust = 0;
+      weekDates.forEach(dt => {
+        const r = Array.isArray(allData[dt]) && allData[dt][t];
+        if (r) { wSales += Number(r.sales || 0); wCust += Number(r.cust || 0); }
+      });
+      const dRec = (Array.isArray(allData[focusDateStr]) && allData[focusDateStr][t]) || { sales: 0, cust: 0 };
+      allStoreLines.push(
+        `- ${t + 1}. ${tenantNames[t]}: ${focusDateStr.slice(5)}日 ¥${Number(dRec.sales || 0).toLocaleString()}(${Number(dRec.cust || 0)}人) / 週計 ¥${wSales.toLocaleString()}(${wCust}人)`
+      );
+    }
+
+    const ttAnalytics = computeToritamaAnalytics();
+    const ttRecent = ttAnalytics.enriched.slice(-5).map(r => {
+      const sp = r.spikedHours.length ? `▲${r.spikedHours.join(',')}` : '跳ねなし';
+      const tg = r.tags && r.tags.length ? r.tags.join('/') : '-';
+      return `- ${r.date}(${r.nthLabel}) 計¥${Number(r.total || 0).toLocaleString()} [${sp}] タグ:${tg} ${r.note ? 'メモ:' + r.note : ''}`;
+    });
+
+    const bundle = [
+      `【全店舗＆鳥玉時間帯 分析用データ】`,
+      `基準日: ${focusDateStr} / 表示週: ${weekDates[0]}〜${weekDates[6]}`,
+      `--- 全${tCount}店舗（基準日＆週計） ---`,
+      ...allStoreLines,
+      `--- 鳥玉 時間帯別 蓄積（直近5件） ---`,
+      ttRecent.length ? ttRecent.join('\n') : '- 鳥玉時間帯データはまだ未登録'
+    ].join('\n');
+
+    copyTextSafely(bundle, '全店舗と鳥玉時間帯の分析用データをコピーしました。');
+  }
+
+  function renderTagRelatedPageHtml(activeTagName, selectedDateStr) {
+    const tagKey = TAG_RESOURCE_MAP[activeTagName] ? activeTagName : '95番・空港バス';
+    const info = TAG_RESOURCE_MAP[tagKey];
+    const matchedHolidays = findMatchedHolidays(selectedDateStr);
+    const allHolidays = getAllOverseasHolidays();
+    const customList = Array.isArray(toritamaHourlyStore.customHolidays) ? toritamaHourlyStore.customHolidays : [];
+
+    const tagSelectorBtns = TT_TAGS.map(t => {
+      const active = t === tagKey ? 'active' : '';
+      return `<button type="button" class="tt-tag-btn ${active}" onclick="ttResourceTag='${escapeHtml(t)}'; render();">${escapeHtml(t)}</button>`;
+    }).join('');
+
+    const linksHtml = info.links.map(l => `
+      <a class="ext-link-btn" href="${l.url}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.label)}</a>
+    `).join('');
+
+    const tipsHtml = info.tips.map(tip => `<li style="margin-bottom:3px;">${escapeHtml(tip)}</li>`).join('');
+
+    let extraSectionHtml = '';
+
+    if (tagKey === '台湾・中国連休') {
+      const holidayRows = allHolidays.map(h => {
+        const isHit = selectedDateStr >= h.start && selectedDateStr <= h.end;
+        return `
+          <tr class="${isHit ? 'holiday-row-hit' : ''}">
+            <td style="text-align:left;">${h.start.slice(5).replace('-', '/')}〜${h.end.slice(5).replace('-', '/')}</td>
+            <td style="text-align:left;">${escapeHtml(h.region)}</td>
+            <td style="text-align:left;">${escapeHtml(h.name)} ${isHit ? '🔥該当' : ''}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const customEditHtml = customList.length > 0
+        ? `<div style="margin-top:6px;">` + customList.map((c, idx) => `
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; padding:3px 0; border-bottom:1px solid #f0f0f0;">
+              <span>${c.start}〜${c.end} [${escapeHtml(c.region)}] ${escapeHtml(c.name)}</span>
+              <button type="button" class="tt-mini-btn" onclick="removeCustomOverseasHoliday(${idx})">削除</button>
+            </div>
+          `).join('') + `</div>`
+        : '';
+
+      extraSectionHtml = `
+        <div class="insight-card">
+          <div class="insight-header">
+            <strong style="font-size:12px;">🗓️ 台湾・中国 大型連休早見カレンダー（2026〜2027）</strong>
+            <span class="normal-badge">選択日: ${selectedDateStr}</span>
+          </div>
+          ${matchedHolidays.length > 0
+            ? `<div class="tag-ref-box" style="background:#fef2f2; border-color:#fecaca; color:#991b1b; font-weight:800;">
+                 🔥 ${selectedDateStr} は「${matchedHolidays.map(m => `${m.region}: ${m.name}`).join(' / ')}」の期間中です！
+               </div>`
+            : `<div style="font-size:11px; color:var(--muted); margin-bottom:6px;">選択日（${selectedDateStr}）は登録済みの大型連休期間外です。</div>`
+          }
+          <div style="overflow-x:auto; max-height:220px;">
+            <table class="tt-table">
+              <thead>
+                <tr>
+                  <th style="text-align:left;">期間</th>
+                  <th style="text-align:left;">地域</th>
+                  <th style="text-align:left;">連休・祝日名</th>
+                </tr>
+              </thead>
+              <tbody>${holidayRows}</tbody>
+            </table>
+          </div>
+
+          <div style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border);">
+            <div style="font-size:11px; font-weight:800; margin-bottom:5px;">＋ 連休・団体予定の追記（自由追加）</div>
+            <div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:5px;">
+              <input type="date" id="newHolStart" value="${selectedDateStr}" style="border:1px solid var(--border); border-radius:5px; padding:4px; font-size:11px; user-select:text;">
+              <span style="align-self:center; font-size:11px;">〜</span>
+              <input type="date" id="newHolEnd" value="${selectedDateStr}" style="border:1px solid var(--border); border-radius:5px; padding:4px; font-size:11px; user-select:text;">
+              <select id="newHolRegion" class="sort-select">
+                <option value="台湾・中国">台湾・中国</option>
+                <option value="台湾">台湾</option>
+                <option value="中国">中国</option>
+                <option value="香港・韓国">香港・韓国</option>
+              </select>
+            </div>
+            <div style="display:flex; gap:5px;">
+              <input type="text" id="newHolName" class="memo-input" placeholder="例：台湾連休／チャーター便増便">
+              <button type="button" class="btn primary" onclick="addCustomOverseasHoliday()">追加</button>
+            </div>
+            ${customEditHtml}
+          </div>
+        </div>
+      `;
+    } else if (tagKey === '95番・空港バス') {
+      extraSectionHtml = `
+        <div class="insight-card">
+          <div class="insight-header">
+            <strong style="font-size:12px;">📝 95番・空港バス 到着波＆現場メモ</strong>
+          </div>
+          <div style="font-size:11px; color:var(--muted); margin-bottom:6px;">
+            よく跳ねる便の時刻や「空港最終便前の15〜16時台に集中する」などの傾向メモを残せます。
+          </div>
+          <textarea class="backup-textarea" style="height:82px; font-family:inherit; font-size:12px;"
+                    placeholder="例：95番 14:30着／15:10着の直後にテイクアウト・軽食が伸びやすい 等"
+                    onchange="saveTtBusMemo(this.value)">${escapeHtml(toritamaHourlyStore.busMemo || '')}</textarea>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="insight-card">
+        <div style="font-size:11px; font-weight:800; color:var(--muted); margin-bottom:4px;">タグを選択して関連ページ・チェック情報を表示：</div>
+        <div class="tt-tag-wrap">${tagSelectorBtns}</div>
+        <div class="tag-ref-box">
+          <div style="font-weight:900; color:var(--toritama-accent); margin-bottom:4px;">${escapeHtml(info.title)}</div>
+          <div style="color:var(--text); margin-bottom:6px;">${escapeHtml(info.summary)}</div>
+          <ul style="margin:0 0 8px 16px; padding:0; color:var(--text);">${tipsHtml}</ul>
+          <div class="ext-links-grid" style="margin-bottom:0;">${linksHtml}</div>
+        </div>
+      </div>
+      ${extraSectionHtml}
+    `;
+  }
+
   function renderToritamaView(mainEl) {
     syncToritamaDraftFromDate(ttSelectedDate, false);
     const meta = getTtDateMeta(ttSelectedDate);
@@ -1682,30 +2070,41 @@
     const existingDailySales = existingDailyRec && existingDailyRec.sales !== null ? Number(existingDailyRec.sales) : null;
 
     const draftSum = TT_HOURS.reduce((acc, h) => acc + Number(ttDraftHours[h] || 0), 0);
+    const matchedHolidays = findMatchedHolidays(ttSelectedDate);
+
+    const holidayAlertHtml = matchedHolidays.length > 0
+      ? `<div style="margin-top:5px; background:#fef3c7; color:#92400e; border-radius:5px; padding:4px 7px; font-size:11px; font-weight:800;">
+           🌏 海外連休該当：${matchedHolidays.map(m => `${m.region}「${m.name}」`).join(' / ')}
+         </div>`
+      : '';
 
     const headerCard = `
       <div class="insight-card">
         <div class="insight-header" style="margin-bottom:4px;">
           <span style="font-size:12.5px; font-weight:900; color:var(--toritama-accent);">🍗 鳥玉専用｜1時間毎（10〜20時）売上・波分析</span>
-          <span class="normal-badge">${escapeHtml(getToritamaDisplayName())}</span>
+          <div style="display:flex; align-items:center; gap:5px;">
+            <span class="normal-badge">${escapeHtml(getToritamaDisplayName())}</span>
+            <button type="button" class="tt-mini-btn" style="background:#fef3c7; border-color:#f59e0b; color:#92400e;"
+                    onclick="copyToritamaHourlyForChat()">📋 時間帯コピペ</button>
+          </div>
         </div>
         <div style="font-size:11px; color:var(--muted); font-weight:700;">
-          他テナントには影響せず、鳥玉だけ1時間刻み（金額のみ）で曜日平均・第N曜日・跳ねた時間帯（▲）と要因タグを分析します。
+          他テナントには影響せず、鳥玉だけ1時間刻み（金額のみ）で曜日平均・第N曜日・跳ねた時間帯（▲）と要因タグ・関連ページを管理します。
         </div>
+        ${holidayAlertHtml}
       </div>
 
       <div class="tt-subtabs">
         <button class="tt-subtab-btn ${ttSubView === 'input' ? 'active' : ''}" onclick="setTtSubView('input')">1. 時間帯入力</button>
-        <button class="tt-subtab-btn ${ttSubView === 'avg' ? 'active' : ''}" onclick="setTtSubView('avg')">2. 曜日×時間平均</button>
-        <button class="tt-subtab-btn ${ttSubView === 'wave' ? 'active' : ''}" onclick="setTtSubView('wave')">3. 波・▲印・タグ</button>
+        <button class="tt-subtab-btn ${ttSubView === 'avg' ? 'active' : ''}" onclick="setTtSubView('avg')">2. 曜日平均</button>
+        <button class="tt-subtab-btn ${ttSubView === 'wave' ? 'active' : ''}" onclick="setTtSubView('wave')">3. 波・▲・タグ</button>
+        <button class="tt-subtab-btn ${ttSubView === 'links' ? 'active' : ''}" onclick="setTtSubView('links')">4. 関連ページ</button>
       </div>
     `;
 
     let subBodyHtml = '';
 
     if (ttSubView === 'input') {
-      const todayAnalytics = analytics.enriched.find(r => r.date === ttSelectedDate);
-
       const rowsHtml = TT_HOURS.map((h, idx) => {
         const isFocus = TT_FOCUS_HOURS.has(h);
         const isCore = TT_CORE_FOCUS.has(h);
@@ -1741,6 +2140,19 @@
         const active = ttDraftTags.has(tag) ? 'active' : '';
         return `<button type="button" class="tt-tag-btn ${active}" onclick="toggleTtTag('${escapeHtml(tag)}')">${escapeHtml(tag)}</button>`;
       }).join('');
+
+      const activeTagInfo = TAG_RESOURCE_MAP[ttResourceTag];
+      const quickTagCardHtml = activeTagInfo
+        ? `<div class="tag-ref-box">
+             <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; margin-bottom:4px;">
+               <strong style="color:var(--toritama-accent);">${escapeHtml(activeTagInfo.title)}</strong>
+               <button type="button" class="tt-mini-btn" onclick="openToritamaTagPage('${escapeHtml(ttResourceTag)}')">詳細ページへ →</button>
+             </div>
+             <div class="ext-links-grid" style="margin-bottom:0;">
+               ${activeTagInfo.links.map(l => `<a class="ext-link-btn" href="${l.url}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.label)}</a>`).join('')}
+             </div>
+           </div>`
+        : '';
 
       const dailySyncHint = existingDailySales !== null
         ? `日別シート側の鳥玉売上: ¥${existingDailySales.toLocaleString()}`
@@ -1778,8 +2190,9 @@
           </table>
 
           <div style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border);">
-            <div style="font-size:11px; font-weight:800; color:var(--muted);">要因タグ（跳ねた日・波の理由）：</div>
+            <div style="font-size:11px; font-weight:800; color:var(--muted);">要因タグ（タップすると関連リンクも表示されます）：</div>
             <div class="tt-tag-wrap">${tagBtnsHtml}</div>
+            ${quickTagCardHtml}
             <input type="text" class="memo-input" style="width:100%; margin-bottom:8px;"
                    value="${escapeHtml(ttDraftNote)}"
                    placeholder="メモ（例：15時台に団客／第2木曜／雨天など）"
@@ -1829,8 +2242,7 @@
           </div>
         </div>
       `;
-    } else {
-      // 3. 波・▲印・第N曜日・要因タグ
+    } else if (ttSubView === 'wave') {
       const dailyRowsHtml = [...analytics.enriched].reverse().map(rec => {
         const diffStr = rec.diffRate !== null
           ? `<span class="${rec.diffRate >= 0 ? 'diff-up' : 'diff-down'}">${rec.diffRate >= 0 ? '+' : ''}${rec.diffRate}%</span>`
@@ -1879,7 +2291,7 @@
               </div>
               <div style="margin-top:2px;">
                 ${rec.spikedHours.map(h => `<span class="spike-badge">▲${h}時</span>`).join('')}
-                ${(rec.tags || []).map(t => `<span class="nth-pill" style="background:#fef3c7; color:var(--toritama-accent);">${escapeHtml(t)}</span>`).join('')}
+                ${(rec.tags || []).map(t => `<button type="button" class="nth-pill" style="border:none; background:#fef3c7; color:var(--toritama-accent);" onclick="openToritamaTagPage('${escapeHtml(t)}')">${escapeHtml(t)} ↗</button>`).join('')}
               </div>
               ${rec.note ? `<div style="color:var(--text); margin-top:2px;">📝 ${escapeHtml(rec.note)}</div>` : ''}
             </div>
@@ -1922,6 +2334,9 @@
           ${reasonListHtml}
         </div>
       `;
+    } else {
+      // 4. タグ別 関連ページ（バス運行表・台湾/中国連休・沖縄天気・クルーズ等）
+      subBodyHtml = renderTagRelatedPageHtml(ttResourceTag, ttSelectedDate);
     }
 
     mainEl.innerHTML = headerCard + subBodyHtml;
@@ -2081,7 +2496,6 @@
         `;
       }
 
-      // 鳥玉（対象店舗のみ）に時間帯ショートカットを表示
       const toritamaShortcut = (t === toritamaIdx)
         ? `<div class="toritama-mini-link" onclick="openToritamaForDate('${weekDates[activeDayIdx]}')">⏱ 10-20時分析</div>`
         : '';
@@ -2249,7 +2663,7 @@
       dailyInsightHtml = `
         <div class="insight-card">
           <div class="insight-header">
-            <span style="font-size:11.5px; font-weight:800;">🔍 要因チェック（イベント・船便）</span>
+            <span style="font-size:11.5px; font-weight:800;">🔍 要因チェック（イベント・船便・天気・バス）</span>
             ${badgeHtml}
           </div>
           <div class="ext-links-grid">
@@ -2257,6 +2671,8 @@
             <a class="ext-link-btn" href="https://www.ashibinaa.com/events.html" target="_blank" rel="noopener noreferrer">🛍️ あしびなーイベント</a>
             <a class="ext-link-btn" href="https://kumarisu-cruise.com/naha-port/" target="_blank" rel="noopener noreferrer">🛳️ 那覇クルーズ(若狭)</a>
             <a class="ext-link-btn" href="https://kumarisu-cruise.com/naha-port2/" target="_blank" rel="noopener noreferrer">🚢 那覇第二バース(新港)</a>
+            <a class="ext-link-btn" href="https://www.busnavi-okinawa.com/" target="_blank" rel="noopener noreferrer">🚌 95番・バス時刻</a>
+            <a class="ext-link-btn" href="https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=471000" target="_blank" rel="noopener noreferrer">🌤️ 沖縄本島 天気</a>
           </div>
           <div class="memo-row">
             <input type="text" class="memo-input" value="${escapeHtml(memoVal)}"
@@ -2555,15 +2971,7 @@
       memoLine
     ].filter(Boolean).join('\n');
 
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(() => {
-        alert('LINE・チャット貼り付け用の報告文をコピーしました！\n\n' + text);
-      }).catch(() => {
-        alert(text);
-      });
-    } else {
-      alert(text);
-    }
+    copyTextSafely(text, 'LINE・チャット貼り付け用の報告文をコピーしました！');
   }
 
   function openModal() {
@@ -2653,7 +3061,7 @@
 
   function buildBackupPayload() {
     return JSON.stringify({
-      version: 4,
+      version: 6,
       exportedAt: new Date().toISOString(),
       tenantNames,
       allData,
@@ -2710,7 +3118,11 @@
         saveMemos();
       }
       if (parsed.toritamaHourlyStore && typeof parsed.toritamaHourlyStore.records === 'object') {
-        toritamaHourlyStore = parsed.toritamaHourlyStore;
+        toritamaHourlyStore = {
+          records: parsed.toritamaHourlyStore.records,
+          customHolidays: Array.isArray(parsed.toritamaHourlyStore.customHolidays) ? parsed.toritamaHourlyStore.customHolidays : [],
+          busMemo: typeof parsed.toritamaHourlyStore.busMemo === 'string' ? parsed.toritamaHourlyStore.busMemo : ''
+        };
         saveToritamaStore();
         syncToritamaDraftFromDate(ttSelectedDate, true);
       }
