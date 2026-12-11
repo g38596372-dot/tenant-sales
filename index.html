@@ -142,7 +142,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* 表示切替タブ（6分割：鳥玉時間帯タブを追加） */
+  /* 表示切替タブ（6分割） */
   .view-tabs {
     display: grid;
     grid-template-columns: repeat(6, 1fr);
@@ -168,6 +168,39 @@
   .tab-btn.toritama-tab.active {
     color: var(--toritama-accent);
     border-bottom-color: var(--toritama-accent);
+  }
+
+  /* テナント絞り込みバー */
+  .filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 8px;
+    background: #f8f9fa;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .filter-chip {
+    border: 1px solid var(--border);
+    background: #ffffff;
+    color: var(--text);
+    border-radius: 999px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+  .filter-chip.active {
+    background: var(--primary);
+    color: #ffffff;
+    border-color: var(--primary);
+  }
+  .filter-chip.unfilled-jump {
+    background: #fff0f3;
+    color: #c5221f;
+    border-color: #f5b7c5;
   }
 
   /* メイン領域 */
@@ -809,6 +842,17 @@
     text-overflow: ellipsis;
     flex: 1;
   }
+  .live-preview-badge {
+    background: #ffffff;
+    border: 1px solid #f59e0b;
+    color: #92400e;
+    border-radius: 5px;
+    padding: 1px 7px;
+    font-size: 12px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
   .keypad-grid {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -982,12 +1026,14 @@
   </div>
 </header>
 
+<div class="filter-bar" id="filterBar"></div>
+
 <main id="mainArea"></main>
 
 <div class="keypad-container" id="keypadContainer">
   <div class="keypad-status">
     <span class="status-text" id="activeStatusLabel">テナント1｜月曜 売上</span>
-    <span style="font-size:10.5px; color:var(--muted); font-weight:700;">未入力:薄ピンク</span>
+    <span class="live-preview-badge" id="liveInputPreview">入力中: -</span>
   </div>
   <div class="keypad-grid">
     <button class="key" onclick="pressKey('7')">7</button>
@@ -1246,6 +1292,10 @@
   let activeField = 'sales';
   let isNewInput = true;
 
+  // テナント絞り込み（空配列＝全店舗表示、1つ以上＝選択店舗のみ表示）
+  let filteredTenantIdxs = [];
+  let unfilledCursor = 0;
+
   let sortMode = 'default';
   let chartMode = false;
   let dowAnalysisMode = false;
@@ -1281,6 +1331,67 @@
     return '鳥玉（店舗名に「鳥玉」を設定してください）';
   }
 
+  function getVisibleTenantIdxs() {
+    const valid = filteredTenantIdxs.filter(idx => idx >= 0 && idx < tenantNames.length);
+    if (valid.length > 0) return valid;
+    return tenantNames.map((_, idx) => idx);
+  }
+
+  function toggleFilterTenant(tIdx) {
+    if (tIdx === -1) {
+      filteredTenantIdxs = [];
+    } else {
+      const pos = filteredTenantIdxs.indexOf(tIdx);
+      if (pos >= 0) {
+        filteredTenantIdxs.splice(pos, 1);
+      } else {
+        filteredTenantIdxs.push(tIdx);
+      }
+    }
+    const vis = getVisibleTenantIdxs();
+    if (!vis.includes(activeTenantIdx)) {
+      activeTenantIdx = vis[0] ?? 0;
+      isNewInput = true;
+    }
+    render();
+  }
+
+  function jumpToNextUnfilledCell() {
+    const weekDates = getWeekDateStrings(currentMondayStr);
+    const vis = getVisibleTenantIdxs();
+    const candidates = [];
+    vis.forEach(t => {
+      for (let d = 0; d < 7; d++) {
+        const rec = ensureDayRecord(weekDates[d], t);
+        const sEmpty = rec.sales === null || rec.sales === undefined || rec.sales === '';
+        const cEmpty = rec.cust === null || rec.cust === undefined || rec.cust === '';
+        if (sEmpty || cEmpty) {
+          candidates.push({ t, d, field: sEmpty ? 'sales' : 'cust' });
+        }
+      }
+    });
+    if (candidates.length === 0) {
+      alert('表示中（絞り込み対象）の週はすべて入力済みです！');
+      return;
+    }
+    const target = candidates[unfilledCursor % candidates.length];
+    unfilledCursor++;
+    activeTenantIdx = target.t;
+    activeDayIdx = target.d;
+    activeField = target.field;
+    isNewInput = true;
+    render();
+  }
+
+  function scrollActiveCellIntoView() {
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`cell-${activeTenantIdx}-${activeDayIdx}-${activeField}`);
+      if (el && typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+      }
+    });
+  }
+
   function formatDate(d) {
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -1292,6 +1403,19 @@
     const [y, m, d] = String(str || '').split('-').map(Number);
     if (!y || !m || !d) return new Date();
     return new Date(y, m - 1, d);
+  }
+
+  function shiftMonthStr(ymStr, deltaMonths) {
+    const [y, m] = String(ymStr || '').split('-').map(Number);
+    if (!y || !m) return ymStr;
+    const d = new Date(y, m - 1 + deltaMonths, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  function shiftDateStrByDays(dateStr, deltaDays) {
+    const d = parseDate(dateStr);
+    d.setDate(d.getDate() + deltaDays);
+    return formatDate(d);
   }
 
   function getMondayStr(dateObj) {
@@ -1412,9 +1536,7 @@
       const dow = cur.getDay();
       activeDayIdx = dow === 0 ? 6 : dow - 1;
     } else if (currentView === 'monthly') {
-      const [y, m] = selectedMonthStr.split('-').map(Number);
-      const d = new Date(y, m - 1 + dir, 1);
-      selectedMonthStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      selectedMonthStr = shiftMonthStr(selectedMonthStr, dir);
     } else if (currentView === 'range') {
       const s = parseDate(rangeStartStr);
       const e = parseDate(rangeEndStr);
@@ -1427,7 +1549,8 @@
       const mon = parseDate(currentMondayStr);
       mon.setDate(mon.getDate() + dir * 7);
       currentMondayStr = formatDate(mon);
-      activeTenantIdx = 0;
+      const vis = getVisibleTenantIdxs();
+      activeTenantIdx = vis[0] ?? 0;
       activeDayIdx = 0;
       activeField = 'sales';
       isNewInput = true;
@@ -1472,6 +1595,7 @@
     rec[activeField] = currentVal;
     saveData();
     render();
+    scrollActiveCellIntoView();
   }
 
   function pressBackspace() {
@@ -1490,6 +1614,7 @@
     isNewInput = false;
     saveData();
     render();
+    scrollActiveCellIntoView();
   }
 
   function pressClear() {
@@ -1500,15 +1625,18 @@
     isNewInput = true;
     saveData();
     render();
+    scrollActiveCellIntoView();
   }
 
   function toggleActiveField() {
     activeField = activeField === 'sales' ? 'cust' : 'sales';
     isNewInput = true;
     render();
+    scrollActiveCellIntoView();
   }
 
   function pressNext() {
+    const vis = getVisibleTenantIdxs();
     if (activeField === 'sales') {
       activeField = 'cust';
     } else {
@@ -1517,14 +1645,18 @@
         activeDayIdx++;
       } else {
         activeDayIdx = 0;
-        activeTenantIdx = (activeTenantIdx + 1) % tenantNames.length;
+        const curPos = vis.indexOf(activeTenantIdx);
+        const nextPos = curPos >= 0 ? (curPos + 1) % vis.length : 0;
+        activeTenantIdx = vis[nextPos];
       }
     }
     isNewInput = true;
     render();
+    scrollActiveCellIntoView();
   }
 
   function pressPrev() {
+    const vis = getVisibleTenantIdxs();
     if (activeField === 'cust') {
       activeField = 'sales';
     } else {
@@ -1533,11 +1665,14 @@
         activeDayIdx--;
       } else {
         activeDayIdx = 6;
-        activeTenantIdx = (activeTenantIdx - 1 + tenantNames.length) % tenantNames.length;
+        const curPos = vis.indexOf(activeTenantIdx);
+        const prevPos = curPos >= 0 ? (curPos - 1 + vis.length) % vis.length : 0;
+        activeTenantIdx = vis[prevPos];
       }
     }
     isNewInput = true;
     render();
+    scrollActiveCellIntoView();
   }
 
   function changeSort(val) {
@@ -1585,12 +1720,14 @@
   }
 
   function computeDowStats() {
+    const visSet = new Set(getVisibleTenantIdxs());
     const buckets = Array.from({ length: 7 }, () => ({ days: 0, totalSales: 0, totalCust: 0, records: [] }));
     Object.keys(allData).sort().forEach(dt => {
       const rows = allData[dt];
       if (!Array.isArray(rows)) return;
       let s = 0, c = 0, hasVal = false;
-      rows.forEach(r => {
+      rows.forEach((r, tIdx) => {
+        if (!visSet.has(tIdx)) return;
         if (r && (r.sales !== null || r.cust !== null)) {
           hasVal = true;
           s += Number(r.sales || 0);
@@ -1626,6 +1763,10 @@
 
   function findMatchedHolidays(dateStr) {
     return getAllOverseasHolidays().filter(h => dateStr >= h.start && dateStr <= h.end);
+  }
+
+  function findMatchedHolidaysInRange(startStr, endStr) {
+    return getAllOverseasHolidays().filter(h => h.start <= endStr && h.end >= startStr);
   }
 
   function addCustomOverseasHoliday() {
@@ -1866,7 +2007,6 @@
     };
   }
 
-  // チャット貼り付け用：鳥玉時間帯（選択日＋直近蓄積・▲印・タグ）コピー
   function copyToritamaHourlyForChat() {
     const meta = getTtDateMeta(ttSelectedDate);
     const analytics = computeToritamaAnalytics();
@@ -1905,24 +2045,20 @@
     copyTextSafely(text, '鳥玉の時間帯データをコピーしました。チャットに貼り付けてください。');
   }
 
-  // チャット貼り付け用：全店舗日別＋鳥玉時間帯まとめコピー
   function copyAnalysisBundleText() {
     const weekDates = getWeekDateStrings(currentMondayStr);
     const focusDateStr = weekDates[activeDayIdx];
-    const tCount = tenantNames.length;
+    const vis = getVisibleTenantIdxs();
 
-    const allStoreLines = [];
-    for (let t = 0; t < tCount; t++) {
+    const allStoreLines = vis.map(t => {
       let wSales = 0, wCust = 0;
       weekDates.forEach(dt => {
         const r = Array.isArray(allData[dt]) && allData[dt][t];
         if (r) { wSales += Number(r.sales || 0); wCust += Number(r.cust || 0); }
       });
       const dRec = (Array.isArray(allData[focusDateStr]) && allData[focusDateStr][t]) || { sales: 0, cust: 0 };
-      allStoreLines.push(
-        `- ${t + 1}. ${tenantNames[t]}: ${focusDateStr.slice(5)}日 ¥${Number(dRec.sales || 0).toLocaleString()}(${Number(dRec.cust || 0)}人) / 週計 ¥${wSales.toLocaleString()}(${wCust}人)`
-      );
-    }
+      return `- ${t + 1}. ${tenantNames[t]}: ${focusDateStr.slice(5)}日 ¥${Number(dRec.sales || 0).toLocaleString()}(${Number(dRec.cust || 0)}人) / 週計 ¥${wSales.toLocaleString()}(${wCust}人)`;
+    });
 
     const ttAnalytics = computeToritamaAnalytics();
     const ttRecent = ttAnalytics.enriched.slice(-5).map(r => {
@@ -1932,15 +2068,15 @@
     });
 
     const bundle = [
-      `【全店舗＆鳥玉時間帯 分析用データ】`,
+      `【店舗＆鳥玉時間帯 分析用データ】`,
       `基準日: ${focusDateStr} / 表示週: ${weekDates[0]}〜${weekDates[6]}`,
-      `--- 全${tCount}店舗（基準日＆週計） ---`,
+      `--- 対象${vis.length}店舗（基準日＆週計） ---`,
       ...allStoreLines,
       `--- 鳥玉 時間帯別 蓄積（直近5件） ---`,
       ttRecent.length ? ttRecent.join('\n') : '- 鳥玉時間帯データはまだ未登録'
     ].join('\n');
 
-    copyTextSafely(bundle, '全店舗と鳥玉時間帯の分析用データをコピーしました。');
+    copyTextSafely(bundle, '分析用データをコピーしました。');
   }
 
   function renderTagRelatedPageHtml(activeTagName, selectedDateStr) {
@@ -2089,7 +2225,7 @@
           </div>
         </div>
         <div style="font-size:11px; color:var(--muted); font-weight:700;">
-          他テナントには影響せず、鳥玉だけ1時間刻み（金額のみ）で曜日平均・第N曜日・跳ねた時間帯（▲）と要因タグ・関連ページを管理します。
+          鳥玉の1時間刻み（金額のみ）で曜日平均・第N曜日・跳ねた時間帯（▲）と要因タグ・関連ページを管理します。
         </div>
         ${holidayAlertHtml}
       </div>
@@ -2335,11 +2471,60 @@
         </div>
       `;
     } else {
-      // 4. タグ別 関連ページ（バス運行表・台湾/中国連休・沖縄天気・クルーズ等）
       subBodyHtml = renderTagRelatedPageHtml(ttResourceTag, ttSelectedDate);
     }
 
     mainEl.innerHTML = headerCard + subBodyHtml;
+  }
+
+  function renderFilterBar(weekDates) {
+    const barEl = document.getElementById('filterBar');
+    if (!barEl) return;
+    if (currentView === 'toritama') {
+      barEl.style.display = 'none';
+      return;
+    }
+    barEl.style.display = 'flex';
+
+    const allActive = filteredTenantIdxs.length === 0 ? 'active' : '';
+    const chips = [
+      `<button type="button" class="filter-chip ${allActive}" onclick="toggleFilterTenant(-1)">全店舗(${tenantNames.length})</button>`
+    ];
+
+    tenantNames.forEach((name, idx) => {
+      const isSel = filteredTenantIdxs.includes(idx);
+      const shortName = name.length > 7 ? name.slice(0, 7) + '…' : name;
+      chips.push(
+        `<button type="button" class="filter-chip ${isSel ? 'active' : ''}" onclick="toggleFilterTenant(${idx})">${idx + 1}.${escapeHtml(shortName)}</button>`
+      );
+    });
+
+    if (currentView === 'input' && !inputLocked) {
+      chips.push(
+        `<button type="button" class="filter-chip unfilled-jump" onclick="jumpToNextUnfilledCell()">🔍 未入力へ</button>`
+      );
+    }
+
+    barEl.innerHTML = chips.join('');
+  }
+
+  function updateLiveKeypadPreview(weekDates) {
+    const labelEl = document.getElementById('activeStatusLabel');
+    const previewEl = document.getElementById('liveInputPreview');
+    if (!labelEl || !previewEl) return;
+
+    const fLabel = activeField === 'cust' ? '客数' : '売上';
+    labelEl.textContent = `${tenantNames[activeTenantIdx] || ''}｜${DAY_LABELS[activeDayIdx]}曜 ${fLabel}`;
+
+    const rec = ensureDayRecord(weekDates[activeDayIdx], activeTenantIdx);
+    const val = rec[activeField];
+    if (val === null || val === undefined || val === '') {
+      previewEl.textContent = '入力中: 未入力';
+    } else {
+      const unit = activeField === 'cust' ? '人' : '円';
+      const newTag = isNewInput ? ' (上書待)' : '';
+      previewEl.textContent = `入力中: ${Number(val).toLocaleString()}${unit}${newTag}`;
+    }
   }
 
   function render() {
@@ -2348,7 +2533,10 @@
       if (!Array.isArray(tenantNames) || tenantNames.length === 0) {
         tenantNames = Array.from({ length: DEFAULT_TENANT_COUNT }, (_, i) => `テナント${i + 1}`);
       }
-      if (activeTenantIdx >= tenantNames.length) activeTenantIdx = 0;
+      const vis = getVisibleTenantIdxs();
+      if (!vis.includes(activeTenantIdx)) {
+        activeTenantIdx = vis[0] ?? 0;
+      }
 
       const lockBtn = document.getElementById('lockToggleBtn');
       if (lockBtn) {
@@ -2367,6 +2555,7 @@
       const kp = document.getElementById('keypadContainer');
       if (kp) kp.classList.toggle('hidden', currentView !== 'input' || inputLocked);
 
+      const filterSuffix = filteredTenantIdxs.length > 0 ? ` [${filteredTenantIdxs.length}店絞込]` : '';
       const topLabel = document.getElementById('topHeaderLabel');
       const monShort = weekDates[0].slice(5).replace('-', '/');
       const sunShort = weekDates[6].slice(5).replace('-', '/');
@@ -2376,18 +2565,20 @@
           topLabel.textContent = `鳥玉時間帯 ${ttSelectedDate.slice(5).replace('-', '/')} (${m.nthLabel})`;
         } else if (currentView === 'daily') {
           const md = focusDateStr.slice(5).replace('-', '/');
-          topLabel.textContent = `${md} (${DAY_LABELS[activeDayIdx]}) 日別比較`;
+          topLabel.textContent = `${md} (${DAY_LABELS[activeDayIdx]}) 日別${filterSuffix}`;
         } else if (currentView === 'monthly') {
           const [y, m] = selectedMonthStr.split('-');
-          topLabel.textContent = `${y}年${Number(m)}月 月間比較`;
+          topLabel.textContent = `${y}年${Number(m)}月 月間${filterSuffix}`;
         } else if (currentView === 'range') {
-          topLabel.textContent = `期間指定 (${rangeStartStr.slice(5).replace('-', '/')}〜${rangeEndStr.slice(5).replace('-', '/')})`;
+          topLabel.textContent = `期間 (${rangeStartStr.slice(5).replace('-', '/')}〜${rangeEndStr.slice(5).replace('-', '/')})${filterSuffix}`;
         } else {
-          topLabel.textContent = `${monShort}(月) 〜 ${sunShort}(日)`;
+          topLabel.textContent = `${monShort}(月)〜${sunShort}(日)${filterSuffix}`;
         }
       }
 
+      renderFilterBar(weekDates);
       updateSummaries(weekDates, focusDateStr);
+      updateLiveKeypadPreview(weekDates);
 
       if (currentView === 'toritama') {
         renderToritamaView(mainEl);
@@ -2410,9 +2601,12 @@
   }
 
   function updateSummaries(weekDates, focusDateStr) {
+    const visSet = new Set(getVisibleTenantIdxs());
+
     let dCust = 0, dSales = 0;
     if (Array.isArray(allData[focusDateStr])) {
-      allData[focusDateStr].forEach(r => {
+      allData[focusDateStr].forEach((r, tIdx) => {
+        if (!visSet.has(tIdx)) return;
         if (r) { dCust += Number(r.cust || 0); dSales += Number(r.sales || 0); }
       });
     }
@@ -2424,7 +2618,8 @@
     let wCust = 0, wSales = 0;
     weekDates.forEach(dt => {
       if (Array.isArray(allData[dt])) {
-        allData[dt].forEach(r => {
+        allData[dt].forEach((r, tIdx) => {
+          if (!visSet.has(tIdx)) return;
           if (r) { wCust += Number(r.cust || 0); wSales += Number(r.sales || 0); }
         });
       }
@@ -2436,7 +2631,8 @@
     let mCust = 0, mSales = 0;
     Object.keys(allData).forEach(dt => {
       if (dt.startsWith(targetMonth) && Array.isArray(allData[dt])) {
-        allData[dt].forEach(r => {
+        allData[dt].forEach((r, tIdx) => {
+          if (!visSet.has(tIdx)) return;
           if (r) { mCust += Number(r.cust || 0); mSales += Number(r.sales || 0); }
         });
       }
@@ -2453,7 +2649,7 @@
 
   function renderInputSheet(weekDates) {
     const mainEl = document.getElementById('mainArea');
-    const tCount = tenantNames.length;
+    const vis = getVisibleTenantIdxs();
     const toritamaIdx = findToritamaTenantIdx();
 
     let headHtml = `<th class="sticky-col">テナント</th>`;
@@ -2463,7 +2659,7 @@
     });
 
     let bodyHtml = '';
-    for (let t = 0; t < tCount; t++) {
+    vis.forEach(t => {
       let hasAnyUnfilled = false;
       let tWeekCust = 0;
       let tWeekSales = 0;
@@ -2510,7 +2706,7 @@
           ${cellsHtml}
         </tr>
       `;
-    }
+    });
 
     const lockBanner = inputLocked
       ? `<div class="lock-banner">🔒 入力ロック中です（誤入力防止のためテンキーを非表示にしています）</div>`
@@ -2523,10 +2719,6 @@
         <tbody>${bodyHtml}</tbody>
       </table>
     `;
-
-    const fLabel = activeField === 'cust' ? '客数' : '売上';
-    document.getElementById('activeStatusLabel').textContent =
-      `${tenantNames[activeTenantIdx]}｜${DAY_LABELS[activeDayIdx]}曜 ${fLabel}`;
   }
 
   function formatDiffBadge(cur, prev, labelPrefix) {
@@ -2539,25 +2731,37 @@
 
   function renderComparisonView(weekDates, focusDateStr) {
     const mainEl = document.getElementById('mainArea');
-    const tCount = tenantNames.length;
+    const vis = getVisibleTenantIdxs();
     const toritamaIdx = findToritamaTenantIdx();
 
     const prevDayObj = parseDate(focusDateStr);
     prevDayObj.setDate(prevDayObj.getDate() - 1);
     const prevDayStr = formatDate(prevDayObj);
+    const prevMonthDayStr = shiftDateStrByDays(focusDateStr, -30);
 
     const prevMonObj = parseDate(currentMondayStr);
     prevMonObj.setDate(prevMonObj.getDate() - 7);
     const prevWeekDates = getWeekDateStrings(formatDate(prevMonObj));
+    const prevMonthWeekDates = weekDates.map(dt => shiftDateStrByDays(dt, -28));
 
-    const rows = [];
-    for (let t = 0; t < tCount; t++) {
-      let cust = 0, sales = 0, prevSales = 0;
+    const prevMonthStr = shiftMonthStr(selectedMonthStr, -1);
+
+    const rStart = parseDate(rangeStartStr);
+    const rEnd = parseDate(rangeEndStr);
+    const rSpanDays = Math.max(1, Math.round((rEnd - rStart) / 86400000) + 1);
+    const prevRangeStartStr = shiftDateStrByDays(rangeStartStr, -30);
+    const prevRangeEndStr = shiftDateStrByDays(prevRangeStartStr, rSpanDays - 1);
+
+    const rows = vis.map(t => {
+      let cust = 0, sales = 0, prevSales = 0, prevMonthSales = 0;
+
       if (currentView === 'daily') {
         const r = Array.isArray(allData[focusDateStr]) && allData[focusDateStr][t];
         if (r) { cust = Number(r.cust || 0); sales = Number(r.sales || 0); }
         const pr = Array.isArray(allData[prevDayStr]) && allData[prevDayStr][t];
         if (pr) { prevSales = Number(pr.sales || 0); }
+        const pmr = Array.isArray(allData[prevMonthDayStr]) && allData[prevMonthDayStr][t];
+        if (pmr) { prevMonthSales = Number(pmr.sales || 0); }
       } else if (currentView === 'weekly') {
         weekDates.forEach(dt => {
           const r = Array.isArray(allData[dt]) && allData[dt][t];
@@ -2567,28 +2771,44 @@
           const pr = Array.isArray(allData[dt]) && allData[dt][t];
           if (pr) { prevSales += Number(pr.sales || 0); }
         });
+        prevMonthWeekDates.forEach(dt => {
+          const pmr = Array.isArray(allData[dt]) && allData[dt][t];
+          if (pmr) { prevMonthSales += Number(pmr.sales || 0); }
+        });
       } else if (currentView === 'monthly') {
         Object.keys(allData).forEach(dt => {
-          if (dt.startsWith(selectedMonthStr) && Array.isArray(allData[dt])) {
-            const r = allData[dt][t];
-            if (r) { cust += Number(r.cust || 0); sales += Number(r.sales || 0); }
+          if (!Array.isArray(allData[dt]) || !allData[dt][t]) return;
+          const sVal = Number(allData[dt][t].sales || 0);
+          const cVal = Number(allData[dt][t].cust || 0);
+          if (dt.startsWith(selectedMonthStr)) {
+            cust += cVal;
+            sales += sVal;
+          } else if (dt.startsWith(prevMonthStr)) {
+            prevMonthSales += sVal;
           }
         });
       } else if (currentView === 'range') {
         Object.keys(allData).forEach(dt => {
-          if (dt >= rangeStartStr && dt <= rangeEndStr && Array.isArray(allData[dt])) {
-            const r = allData[dt][t];
-            if (r) { cust += Number(r.cust || 0); sales += Number(r.sales || 0); }
+          if (!Array.isArray(allData[dt]) || !allData[dt][t]) return;
+          const sVal = Number(allData[dt][t].sales || 0);
+          const cVal = Number(allData[dt][t].cust || 0);
+          if (dt >= rangeStartStr && dt <= rangeEndStr) {
+            cust += cVal;
+            sales += sVal;
+          } else if (dt >= prevRangeStartStr && dt <= prevRangeEndStr) {
+            prevMonthSales += sVal;
           }
         });
       }
+
       const avg = cust > 0 ? Math.round(sales / cust) : 0;
-      rows.push({ idx: t, name: tenantNames[t], cust, sales, avg, prevSales });
-    }
+      return { idx: t, name: tenantNames[t], cust, sales, avg, prevSales, prevMonthSales };
+    });
 
     const totalCust = rows.reduce((s, r) => s + r.cust, 0);
     const totalSales = rows.reduce((s, r) => s + r.sales, 0);
     const totalPrevSales = rows.reduce((s, r) => s + r.prevSales, 0);
+    const totalPrevMonthSales = rows.reduce((s, r) => s + r.prevMonthSales, 0);
     const totalAvg = totalCust > 0 ? Math.round(totalSales / totalCust) : 0;
     const maxSales = Math.max(...rows.map(r => r.sales), 1);
     const maxCust = Math.max(...rows.map(r => r.cust), 1);
@@ -2644,43 +2864,58 @@
       `;
     }
 
-    let dailyInsightHtml = '';
-    if (currentView === 'daily') {
-      const dowStats = computeDowStats();
-      const curDowStat = dowStats[activeDayIdx];
-      let badgeHtml = `<span class="normal-badge">${DAY_LABELS[activeDayIdx]}曜平均: データ蓄積中</span>`;
-      if (curDowStat && curDowStat.avgSales > 0 && totalSales > 0) {
-        const ratio = Math.round((totalSales / curDowStat.avgSales) * 100);
-        const diffPct = ratio - 100;
-        if (ratio >= 115) {
-          badgeHtml = `<span class="hot-badge">🔥 好調日！${DAY_LABELS[activeDayIdx]}曜平均比 +${diffPct}% (平均¥${curDowStat.avgSales.toLocaleString()})</span>`;
-        } else {
-          const s = diffPct >= 0 ? `+${diffPct}%` : `${diffPct}%`;
-          badgeHtml = `<span class="normal-badge">${DAY_LABELS[activeDayIdx]}曜平均比 ${s} (平均¥${curDowStat.avgSales.toLocaleString()})</span>`;
+    // 連休照合＆要因メモカード（日別・期間指定で表示）
+    let insightCardHtml = '';
+    if (currentView === 'daily' || currentView === 'range') {
+      const refStart = currentView === 'daily' ? focusDateStr : rangeStartStr;
+      const refEnd = currentView === 'daily' ? focusDateStr : rangeEndStr;
+      const matchedHol = findMatchedHolidaysInRange(refStart, refEnd);
+      const holBanner = matchedHol.length > 0
+        ? `<div class="tag-ref-box" style="margin-bottom:6px; background:#fef3c7; border-color:#f59e0b; color:#92400e; font-weight:800;">
+             🌏 台湾・中国連休該当：${matchedHol.map(h => `${h.region}「${h.name}」(${h.start.slice(5)}〜${h.end.slice(5)})`).join(' / ')}
+           </div>`
+        : '';
+
+      if (currentView === 'daily') {
+        const dowStats = computeDowStats();
+        const curDowStat = dowStats[activeDayIdx];
+        let badgeHtml = `<span class="normal-badge">${DAY_LABELS[activeDayIdx]}曜平均: データ蓄積中</span>`;
+        if (curDowStat && curDowStat.avgSales > 0 && totalSales > 0) {
+          const ratio = Math.round((totalSales / curDowStat.avgSales) * 100);
+          const diffPct = ratio - 100;
+          if (ratio >= 115) {
+            badgeHtml = `<span class="hot-badge">🔥 好調日！${DAY_LABELS[activeDayIdx]}曜平均比 +${diffPct}% (平均¥${curDowStat.avgSales.toLocaleString()})</span>`;
+          } else {
+            const s = diffPct >= 0 ? `+${diffPct}%` : `${diffPct}%`;
+            badgeHtml = `<span class="normal-badge">${DAY_LABELS[activeDayIdx]}曜平均比 ${s} (平均¥${curDowStat.avgSales.toLocaleString()})</span>`;
+          }
         }
+        const memoVal = dailyMemos[focusDateStr] || '';
+        insightCardHtml = `
+          <div class="insight-card">
+            <div class="insight-header">
+              <span style="font-size:11.5px; font-weight:800;">🔍 要因チェック（イベント・船便・連休・バス）</span>
+              ${badgeHtml}
+            </div>
+            ${holBanner}
+            <div class="ext-links-grid">
+              <a class="ext-link-btn" href="https://toyosaki.iias.jp/event/" target="_blank" rel="noopener noreferrer">🏬 イーアス沖縄豊崎</a>
+              <a class="ext-link-btn" href="https://www.ashibinaa.com/events.html" target="_blank" rel="noopener noreferrer">🛍️ あしびなーイベント</a>
+              <a class="ext-link-btn" href="https://kumarisu-cruise.com/naha-port/" target="_blank" rel="noopener noreferrer">🛳️ 那覇クルーズ(若狭)</a>
+              <a class="ext-link-btn" href="https://kumarisu-cruise.com/naha-port2/" target="_blank" rel="noopener noreferrer">🚢 那覇第二バース(新港)</a>
+              <a class="ext-link-btn" href="https://www.busnavi-okinawa.com/" target="_blank" rel="noopener noreferrer">🚌 95番・バス時刻</a>
+              <a class="ext-link-btn" href="https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=471000" target="_blank" rel="noopener noreferrer">🌤️ 沖縄本島 天気</a>
+            </div>
+            <div class="memo-row">
+              <input type="text" class="memo-input" value="${escapeHtml(memoVal)}"
+                     placeholder="例: 台湾連休 / クルーズ入港 / 雨天 等"
+                     onchange="onMemoChange('${focusDateStr}', this.value)">
+            </div>
+          </div>
+        `;
+      } else if (holBanner) {
+        insightCardHtml = `<div class="insight-card">${holBanner}</div>`;
       }
-      const memoVal = dailyMemos[focusDateStr] || '';
-      dailyInsightHtml = `
-        <div class="insight-card">
-          <div class="insight-header">
-            <span style="font-size:11.5px; font-weight:800;">🔍 要因チェック（イベント・船便・天気・バス）</span>
-            ${badgeHtml}
-          </div>
-          <div class="ext-links-grid">
-            <a class="ext-link-btn" href="https://toyosaki.iias.jp/event/" target="_blank" rel="noopener noreferrer">🏬 イーアス沖縄豊崎</a>
-            <a class="ext-link-btn" href="https://www.ashibinaa.com/events.html" target="_blank" rel="noopener noreferrer">🛍️ あしびなーイベント</a>
-            <a class="ext-link-btn" href="https://kumarisu-cruise.com/naha-port/" target="_blank" rel="noopener noreferrer">🛳️ 那覇クルーズ(若狭)</a>
-            <a class="ext-link-btn" href="https://kumarisu-cruise.com/naha-port2/" target="_blank" rel="noopener noreferrer">🚢 那覇第二バース(新港)</a>
-            <a class="ext-link-btn" href="https://www.busnavi-okinawa.com/" target="_blank" rel="noopener noreferrer">🚌 95番・バス時刻</a>
-            <a class="ext-link-btn" href="https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=471000" target="_blank" rel="noopener noreferrer">🌤️ 沖縄本島 天気</a>
-          </div>
-          <div class="memo-row">
-            <input type="text" class="memo-input" value="${escapeHtml(memoVal)}"
-                   placeholder="例: MSCベリッシマ入港 / あしびなーセール 等"
-                   onchange="onMemoChange('${focusDateStr}', this.value)">
-          </div>
-        </div>
-      `;
     }
 
     const sortLabelMap = {
@@ -2753,12 +2988,6 @@
           <div class="insight-header">
             <strong style="font-size:12.5px;">🔥 曜日平均を大きく上回った好調日</strong>
           </div>
-          <div class="ext-links-grid">
-            <a class="ext-link-btn" href="https://toyosaki.iias.jp/event/" target="_blank" rel="noopener noreferrer">🏬 イーアス沖縄豊崎</a>
-            <a class="ext-link-btn" href="https://www.ashibinaa.com/events.html" target="_blank" rel="noopener noreferrer">🛍️ あしびなーイベント</a>
-            <a class="ext-link-btn" href="https://kumarisu-cruise.com/naha-port/" target="_blank" rel="noopener noreferrer">🛳️ 那覇クルーズ(若狭)</a>
-            <a class="ext-link-btn" href="https://kumarisu-cruise.com/naha-port2/" target="_blank" rel="noopener noreferrer">🚢 那覇第二バース(新港)</a>
-          </div>
           ${hotDaysListHtml}
         </div>
       `;
@@ -2796,7 +3025,7 @@
       }).join('');
 
       bodyContentHtml = `
-        ${dailyInsightHtml}
+        ${insightCardHtml}
         <div class="chart-card">
           <div class="chart-header-row">
             <span>📈 グラフ表示（${sortLabelMap[sortMode]}）</span>
@@ -2814,9 +3043,12 @@
         const sharePct = totalSales > 0 ? ((r.sales / totalSales) * 100).toFixed(1) : '0.0';
         const barWidth = totalSales > 0 ? Math.round((r.sales / maxSales) * 100) : 0;
         const clickable = currentView === 'weekly' ? `onclick="toggleExpandTenant(${r.idx})" style="cursor:pointer;"` : '';
-        const diffHtml = (currentView === 'daily' || currentView === 'weekly')
+
+        const shortDiffHtml = (currentView === 'daily' || currentView === 'weekly')
           ? formatDiffBadge(r.sales, r.prevSales, '')
           : '';
+        const pmDiffHtml = formatDiffBadge(r.sales, r.prevMonthSales, '前月比 ');
+
         const toritamaBadge = (r.idx === toritamaIdx && currentView === 'daily')
           ? `<div class="toritama-mini-link" onclick="event.stopPropagation(); openToritamaForDate('${focusDateStr}')">⏱ 時間帯</div>`
           : '';
@@ -2830,7 +3062,8 @@
             </td>
             <td>
               ¥${r.sales.toLocaleString()}
-              <span class="sub-metric">構成比 ${sharePct}% ${diffHtml}</span>
+              <span class="sub-metric">構成比 ${sharePct}% ${shortDiffHtml}</span>
+              ${pmDiffHtml ? `<span class="sub-metric">${pmDiffHtml}</span>` : ''}
             </td>
             <td>${r.cust.toLocaleString()}<span class="sub-metric">人</span></td>
             <td>¥${r.avg.toLocaleString()}</td>
@@ -2859,22 +3092,23 @@
         return html;
       }).join('');
 
-      const totalDiffHtml = (currentView === 'daily' || currentView === 'weekly')
+      const totalShortDiffHtml = (currentView === 'daily' || currentView === 'weekly')
         ? formatDiffBadge(totalSales, totalPrevSales, diffPrefix)
         : '';
+      const totalPmDiffHtml = formatDiffBadge(totalSales, totalPrevMonthSales, '前月比 ');
 
       const hintHtml = currentView === 'weekly'
         ? `<div style="font-size:11px; color:#5f6368; margin-bottom:4px; font-weight:700;">※店舗行をタップすると月〜日の日別内訳を開きます（${sortLabelMap[sortMode]}）</div>`
         : `<div style="font-size:11px; color:#5f6368; margin-bottom:4px; font-weight:700;">※現在の並び順：${sortLabelMap[sortMode]}</div>`;
 
       bodyContentHtml = `
-        ${dailyInsightHtml}
+        ${insightCardHtml}
         ${hintHtml}
         <table class="comp-table">
           <thead>
             <tr>
               <th>順位 / テナント</th>
-              <th class="${sortMode === 'sales' ? 'active-sort-col' : ''}">売上 / 構成比</th>
+              <th class="${sortMode === 'sales' ? 'active-sort-col' : ''}">売上 / 構成比・前月比</th>
               <th class="${sortMode === 'cust' ? 'active-sort-col' : ''}">客数</th>
               <th class="${sortMode === 'avg' ? 'active-sort-col' : ''}">客単価</th>
             </tr>
@@ -2882,8 +3116,12 @@
           <tbody>
             ${tableRowsHtml}
             <tr class="total-row">
-              <td>全${tCount}店舗 合計</td>
-              <td>¥${totalSales.toLocaleString()}<span class="sub-metric">${totalDiffHtml}</span></td>
+              <td>対象${vis.length}店舗 合計</td>
+              <td>
+                ¥${totalSales.toLocaleString()}
+                ${totalShortDiffHtml ? `<span class="sub-metric">${totalShortDiffHtml}</span>` : ''}
+                ${totalPmDiffHtml ? `<span class="sub-metric">${totalPmDiffHtml}</span>` : ''}
+              </td>
               <td>${totalCust.toLocaleString()}人</td>
               <td>¥${totalAvg.toLocaleString()}</td>
             </tr>
@@ -2914,11 +3152,10 @@
   function copyDailyReport() {
     const weekDates = getWeekDateStrings(currentMondayStr);
     const focusDateStr = weekDates[activeDayIdx];
-    const tCount = tenantNames.length;
+    const vis = getVisibleTenantIdxs();
 
     let title = '';
-    const rows = [];
-    for (let t = 0; t < tCount; t++) {
+    const rows = vis.map(t => {
       let cust = 0, sales = 0;
       if (currentView === 'weekly' || currentView === 'input') {
         title = `【週間売上報告】${weekDates[0].slice(5).replace('-', '/')}〜${weekDates[6].slice(5).replace('-', '/')}`;
@@ -2950,8 +3187,8 @@
         const r = Array.isArray(allData[targetDt]) && allData[targetDt][t];
         if (r) { cust = Number(r.cust || 0); sales = Number(r.sales || 0); }
       }
-      rows.push({ name: tenantNames[t], sales, cust });
-    }
+      return { name: tenantNames[t], sales, cust };
+    });
 
     const totalSales = rows.reduce((s, r) => s + r.sales, 0);
     const totalCust = rows.reduce((s, r) => s + r.cust, 0);
@@ -2964,9 +3201,9 @@
 
     const text = [
       title,
-      `・全${tCount}店舗 売上合計：¥${totalSales.toLocaleString()}`,
+      `・対象${vis.length}店舗 売上合計：¥${totalSales.toLocaleString()}`,
       `・客数合計：${totalCust.toLocaleString()}人（客単価：¥${totalAvg.toLocaleString()}）`,
-      `【売上上位3店舗】`,
+      `【売上上位】`,
       ...top3.map((r, i) => `${i + 1}位 ${r.name}：¥${r.sales.toLocaleString()}（${r.cust.toLocaleString()}人）`),
       memoLine
     ].filter(Boolean).join('\n');
@@ -3031,6 +3268,7 @@
         allData[dt].splice(idx, 1);
       }
     });
+    filteredTenantIdxs = filteredTenantIdxs.filter(i => i !== idx).map(i => i > idx ? i - 1 : i);
     if (activeTenantIdx >= tenantNames.length) activeTenantIdx = 0;
     saveNames();
     saveData();
@@ -3061,7 +3299,7 @@
 
   function buildBackupPayload() {
     return JSON.stringify({
-      version: 6,
+      version: 7,
       exportedAt: new Date().toISOString(),
       tenantNames,
       allData,
@@ -3126,6 +3364,7 @@
         saveToritamaStore();
         syncToritamaDraftFromDate(ttSelectedDate, true);
       }
+      filteredTenantIdxs = [];
       saveData();
       renderTenantEditList();
       render();
