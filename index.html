@@ -170,6 +170,40 @@
     border-bottom-color: var(--toritama-accent);
   }
 
+  /* 事前イベントアラートバナー */
+  .event-alert-strip {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    background: #fff8e1;
+    border-bottom: 1px solid #ffe082;
+    font-size: 11px;
+    font-weight: 800;
+    color: #7c4700;
+    overflow-x: auto;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .event-alert-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #ffffff;
+    border: 1px solid #f59e0b;
+    color: #92400e;
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: 10.5px;
+    font-weight: 900;
+    flex-shrink: 0;
+  }
+  .event-alert-pill.today-hot {
+    background: #fce8e6;
+    border-color: #f6aea9;
+    color: #c5221f;
+  }
+
   /* テナント絞り込みバー */
   .filter-bar {
     display: flex;
@@ -380,6 +414,7 @@
   }
   .range-inputs {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 4px;
     font-size: 11px;
@@ -395,6 +430,104 @@
     color: var(--text);
     user-select: text;
   }
+  .ab-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+  }
+  .ab-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 6px;
+    font-size: 11.5px;
+    font-weight: 800;
+  }
+  .ab-line:last-child { margin-bottom: 0; }
+  .ab-badge-a {
+    background: var(--primary-light);
+    color: var(--primary);
+    border-radius: 5px;
+    padding: 2px 6px;
+    font-weight: 900;
+  }
+  .ab-badge-b {
+    background: #fef3c7;
+    color: #92400e;
+    border-radius: 5px;
+    padding: 2px 6px;
+    font-weight: 900;
+  }
+  .multi-date-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #e8f0fe;
+    color: #174ea6;
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 900;
+  }
+  .multi-date-del {
+    border: none;
+    background: transparent;
+    color: #174ea6;
+    font-weight: 900;
+    padding: 0 2px;
+  }
+  .multi-grid-table {
+    width: max-content;
+    min-width: 100%;
+    border-collapse: collapse;
+    background: var(--card);
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+  }
+  .multi-grid-table th {
+    background: #eef2f7;
+    font-size: 11px;
+    color: var(--muted);
+    padding: 7px 6px;
+    text-align: right;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    font-weight: 800;
+  }
+  .multi-grid-table th:first-child, .multi-grid-table td:first-child {
+    text-align: left;
+    padding-left: 8px;
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: #ffffff;
+    max-width: 112px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .multi-grid-table th:first-child { background: #eef2f7; z-index: 3; }
+  .multi-grid-table td {
+    padding: 6px 6px;
+    border-bottom: 1px solid #f0f0f0;
+    font-size: 12px;
+    font-weight: 800;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .multi-grid-table tr.total-row td {
+    background: var(--primary-light);
+    font-weight: 900;
+  }
+  .multi-grid-table tr.total-row td:first-child {
+    background: #d2e3fc;
+  }
+
   .comp-controls-right {
     display: flex;
     flex-wrap: wrap;
@@ -985,6 +1118,18 @@
     user-select: text;
     margin-top: 6px;
   }
+  .event-item-card {
+    background: #f8f9fa;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+    margin-bottom: 5px;
+    font-size: 11.5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
 </style>
 </head>
 <body>
@@ -1026,6 +1171,7 @@
   </div>
 </header>
 
+<div class="event-alert-strip" id="eventAlertStrip"></div>
 <div class="filter-bar" id="filterBar"></div>
 
 <main id="mainArea"></main>
@@ -1057,11 +1203,11 @@
   </div>
 </div>
 
-<!-- 出力・バックアップ・店舗管理モーダル -->
+<!-- 出力・バックアップ・イベント予定・店舗管理モーダル -->
 <div class="modal-backdrop" id="modalBackdrop">
   <div class="modal">
     <div class="modal-header">
-      <span>データ出力・外部連携・店舗管理</span>
+      <span>データ出力・近隣イベント・店舗管理</span>
       <button class="btn" onclick="closeModal()">閉じる</button>
     </div>
     <div class="modal-body">
@@ -1079,6 +1225,25 @@
       </div>
 
       <div style="margin-bottom:14px; padding-top:12px; border-top:1px solid var(--border);">
+        <strong>📅 近隣イベント予定＆事前アラート（7日以内に自動通知）</strong>
+        <p style="font-size:12px; color:#555; margin:4px 0 8px;">サーカス・航空祭・豊見城まつり等の予定を登録すると、開催7日前から画面上部に表示されます。チャットからコピペした一覧の一括登録にも対応しています。</p>
+        <div style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:6px;">
+          <input type="date" id="evStartInput" style="border:1px solid var(--border); border-radius:5px; padding:4px; font-size:11px; user-select:text;">
+          <span style="align-self:center; font-size:11px;">〜</span>
+          <input type="date" id="evEndInput" style="border:1px solid var(--border); border-radius:5px; padding:4px; font-size:11px; user-select:text;">
+          <input type="text" id="evTitleInput" class="memo-input" style="padding:4px 7px; font-size:11.5px;" placeholder="イベント名（例：豊見城まつり）">
+          <button type="button" class="btn primary" onclick="addSingleNearbyEvent()">追加</button>
+        </div>
+        <textarea id="evBulkTextArea" class="backup-textarea" style="height:64px; font-family:inherit;"
+                  placeholder="一括貼付例：&#10;2026-12-19〜2026-12-20 あしびなー Christmas Market&#10;2027-01-15 施設セール"></textarea>
+        <div style="display:flex; gap:6px; margin-top:5px; margin-bottom:8px;">
+          <button type="button" class="btn" style="flex:1;" onclick="importBulkNearbyEvents()">テキストから一括登録</button>
+          <button type="button" class="btn" onclick="resetDefaultNearbyEvents()">初期予定に戻す</button>
+        </div>
+        <div id="nearbyEventsList"></div>
+      </div>
+
+      <div style="margin-bottom:14px; padding-top:12px; border-top:1px solid var(--border);">
         <strong>🚢 周辺施設イベント・クルーズ入港予定</strong>
         <p style="font-size:12px; color:#555; margin:4px 0 8px;">売上が跳ねた日の要因確認用リンクです。</p>
         <div class="ext-links-grid">
@@ -1091,7 +1256,7 @@
 
       <div style="margin-bottom:14px; padding-top:12px; border-top:1px solid var(--border);">
         <strong>🛡️ バックアップ＆復元（ホーム画面追加・端末移行用）</strong>
-        <p style="font-size:12px; color:#555; margin:4px 0 8px;">全データ・店舗名・要因メモ・鳥玉時間帯データを保存・復元できます。</p>
+        <p style="font-size:12px; color:#555; margin:4px 0 8px;">全データ・店舗名・要因メモ・鳥玉時間帯・イベント予定を保存・復元できます。</p>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button class="btn" style="flex:1;" onclick="downloadBackupJSON()">JSONファイル保存</button>
           <button class="btn" style="flex:1;" onclick="copyBackupJSON()">JSONをコピー</button>
@@ -1125,10 +1290,19 @@
   const STORAGE_KEY_MEMOS = 'tenant_daily_memos_v1';
   const STORAGE_KEY_LOCK = 'tenant_input_lock_v1';
   const STORAGE_KEY_TORITAMA_HOURLY = 'toritama_hourly_analysis_v1';
+  const STORAGE_KEY_NEARBY_EVENTS = 'nearby_events_schedule_v1';
 
   const DEFAULT_TENANT_COUNT = 11;
   const DAY_LABELS = ['月', '火', '水', '木', '金', '土', '日'];
   const WEEKDAY_NAMES_SUN0 = ['日', '月', '火', '水', '木', '金', '土'];
+
+  const DEFAULT_NEARBY_EVENTS = [
+    { start: '2026-12-18', end: '2027-03-07', title: 'ハッピードリームサーカス沖縄公演（イーアス特設）' },
+    { start: '2026-12-19', end: '2026-12-20', title: 'あしびなー Christmas Market 2026' },
+    { start: '2027-10-01', end: '2027-10-31', title: 'とみぐすく祭り（豊見城まつり・10月目安）' },
+    { start: '2027-12-05', end: '2027-12-05', title: 'NAHAマラソン（12月第1日曜目安）' },
+    { start: '2027-12-12', end: '2027-12-12', title: '美ら島エアフェスタ・那覇基地航空祭（12月目安）' }
+  ];
 
   // 鳥玉専用・1時間刻み（10〜20時台）設定
   const TT_HOURS = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
@@ -1145,7 +1319,7 @@
     '雨天・天候'
   ];
 
-  // 台湾・中国 主な大型連休・祝日早見データ（2026〜2027年・現場編集追記可）
+  // 台湾・中国 主な大型連休・祝日早見データ
   const DEFAULT_OVERSEAS_HOLIDAYS = [
     { start: '2026-02-14', end: '2026-02-23', region: '台湾・中国', name: '春節（旧正月）大型連休' },
     { start: '2026-02-27', end: '2026-03-01', region: '台湾', name: '平和記念日 3連休' },
@@ -1218,7 +1392,7 @@
     },
     'イーアス催事': {
       title: '🏬 イーアス沖縄豊崎 館内イベント・催事',
-      summary: 'センターコート催事・キャラクターショー・週末イベント開催時は、ファミリー層を中心に11〜16時台の回転が上がります。',
+      summary: 'センターコート催事・サーカス・週末イベント開催時は、ファミリー層を中心に11〜16時台の回転が上がります。',
       tips: [
         'イベント開始前（11〜12時台）と終了直後（14〜16時台）に山ができやすい'
       ],
@@ -1280,6 +1454,11 @@
       }
     : { records: {}, customHolidays: [], busMemo: '' };
 
+  let rawNearby = safeLoadJSON(STORAGE_KEY_NEARBY_EVENTS, null);
+  let nearbyEvents = Array.isArray(rawNearby)
+    ? rawNearby.filter(ev => ev && ev.start && ev.title)
+    : [...DEFAULT_NEARBY_EVENTS];
+
   let inputLocked = false;
   try {
     inputLocked = localStorage.getItem(STORAGE_KEY_LOCK) === '1';
@@ -1292,7 +1471,6 @@
   let activeField = 'sales';
   let isNewInput = true;
 
-  // テナント絞り込み（空配列＝全店舗表示、1つ以上＝選択店舗のみ表示）
   let filteredTenantIdxs = [];
   let unfilledCursor = 0;
 
@@ -1302,8 +1480,15 @@
   let expandedTenantIdx = null;
   let selectedMonthStr = formatDate(new Date()).slice(0, 7);
 
+  // 期間指定モード（'auto30' | 'ab' | 'multi'）
+  let rangeCompareMode = 'auto30';
+  let rangeBStartStr = '2026-12-01';
+  let rangeBEndStr = '2026-12-10';
+  let multiCompareDates = ['2026-12-13', '2026-12-06', '2026-11-29'];
+  let multiAddDateStr = '2026-11-22';
+
   // 鳥玉時間帯ビュー状態
-  let ttSubView = 'input'; // 'input' | 'avg' | 'wave' | 'links'
+  let ttSubView = 'input';
   let ttSelectedDate = formatDate(new Date());
   let ttDraftHours = {};
   let ttDraftTags = new Set();
@@ -1314,9 +1499,133 @@
   let ttResourceTag = '95番・空港バス';
 
   const todayStr = formatDate(new Date());
-  const defaultMon = parseDate(getMondayStr(new Date()));
-  let rangeStartStr = formatDate(defaultMon);
-  let rangeEndStr = todayStr;
+  let rangeStartStr = '2026-11-01';
+  let rangeEndStr = '2026-11-10';
+
+  function saveNearbyEvents() {
+    try { localStorage.setItem(STORAGE_KEY_NEARBY_EVENTS, JSON.stringify(nearbyEvents)); } catch (_) {}
+  }
+
+  function getUpcomingEventAlerts(refDateStr, daysAhead = 7) {
+    const startObj = parseDate(refDateStr);
+    const endObj = new Date(startObj);
+    endObj.setDate(startObj.getDate() + daysAhead);
+    const windowEndStr = formatDate(endObj);
+
+    return nearbyEvents
+      .filter(ev => ev.end >= refDateStr && ev.start <= windowEndStr)
+      .sort((a, b) => a.start.localeCompare(b.start))
+      .map(ev => {
+        const isActiveNow = ev.start <= refDateStr && ev.end >= refDateStr;
+        const diffDays = Math.max(0, Math.round((parseDate(ev.start) - startObj) / 86400000));
+        return { ...ev, isActiveNow, diffDays };
+      });
+  }
+
+  function renderEventAlertStrip(refDateStr) {
+    const stripEl = document.getElementById('eventAlertStrip');
+    if (!stripEl) return;
+    const alerts = getUpcomingEventAlerts(refDateStr, 7);
+    if (alerts.length === 0) {
+      stripEl.style.display = 'none';
+      return;
+    }
+    stripEl.style.display = 'flex';
+    const pills = alerts.map(a => {
+      const label = a.isActiveNow
+        ? `🔥 開催中: ${a.title}`
+        : `⚠️ ${a.diffDays}日後(${a.start.slice(5)}): ${a.title}`;
+      const cls = a.isActiveNow ? 'event-alert-pill today-hot' : 'event-alert-pill';
+      return `<span class="${cls}" onclick="openModal()">${escapeHtml(label)}</span>`;
+    }).join('');
+    stripEl.innerHTML = `<span style="flex-shrink:0;">📅 近隣予定:</span>${pills}`;
+  }
+
+  function renderNearbyEventsManager() {
+    const listEl = document.getElementById('nearbyEventsList');
+    const sEl = document.getElementById('evStartInput');
+    const eEl = document.getElementById('evEndInput');
+    if (sEl && !sEl.value) sEl.value = todayStr;
+    if (eEl && !eEl.value) eEl.value = todayStr;
+    if (!listEl) return;
+
+    const sorted = [...nearbyEvents].sort((a, b) => a.start.localeCompare(b.start));
+    if (sorted.length === 0) {
+      listEl.innerHTML = `<div style="font-size:11.5px; color:var(--muted);">登録済みのイベント予定はありません。</div>`;
+      return;
+    }
+    listEl.innerHTML = sorted.map((ev, idx) => `
+      <div class="event-item-card">
+        <div>
+          <div style="font-weight:900;">${escapeHtml(ev.title)}</div>
+          <div style="font-size:10.5px; color:var(--muted);">${ev.start} 〜 ${ev.end}</div>
+        </div>
+        <button type="button" class="del-btn" onclick="deleteNearbyEventByKey('${escapeHtml(ev.start)}','${escapeHtml(ev.end)}','${escapeHtml(ev.title)}', ${idx})">削除</button>
+      </div>
+    `).join('');
+  }
+
+  function addSingleNearbyEvent() {
+    const s = document.getElementById('evStartInput').value;
+    const e = document.getElementById('evEndInput').value || s;
+    const t = document.getElementById('evTitleInput').value.trim();
+    if (!s || !t) {
+      alert('日付とイベント名を入力してください。');
+      return;
+    }
+    nearbyEvents.push({ start: s, end: e < s ? s : e, title: t });
+    saveNearbyEvents();
+    document.getElementById('evTitleInput').value = '';
+    renderNearbyEventsManager();
+    renderEventAlertStrip(todayStr);
+  }
+
+  function importBulkNearbyEvents() {
+    const raw = document.getElementById('evBulkTextArea').value || '';
+    const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    let added = 0;
+
+    lines.forEach(line => {
+      const m = line.match(/(\d{4}-\d{2}-\d{2})(?:\s*[〜~-]\s*(\d{4}-\d{2}-\d{2}))?\s*[|｜\s]+(.+)/);
+      if (m) {
+        const start = m[1];
+        const end = m[2] && m[2] >= start ? m[2] : start;
+        const title = m[3].trim();
+        if (title) {
+          nearbyEvents.push({ start, end, title });
+          added++;
+        }
+      }
+    });
+
+    if (added === 0) {
+      alert('登録できる行が見つかりませんでした。「2026-12-19〜2026-12-20 イベント名」のように日付を入れて貼り付けてください。');
+      return;
+    }
+    saveNearbyEvents();
+    document.getElementById('evBulkTextArea').value = '';
+    renderNearbyEventsManager();
+    renderEventAlertStrip(todayStr);
+    alert(`${added}件のイベント予定を登録しました。`);
+  }
+
+  function deleteNearbyEventByKey(start, end, title) {
+    const idx = nearbyEvents.findIndex(ev => ev.start === start && ev.end === end && ev.title === title);
+    if (idx >= 0) {
+      nearbyEvents.splice(idx, 1);
+      saveNearbyEvents();
+      renderNearbyEventsManager();
+      renderEventAlertStrip(todayStr);
+    }
+  }
+
+  function resetDefaultNearbyEvents() {
+    if (!confirm('近隣イベント予定を初期リストに戻しますか？')) return;
+    nearbyEvents = [...DEFAULT_NEARBY_EVENTS];
+    saveNearbyEvents();
+    renderNearbyEventsManager();
+    renderEventAlertStrip(todayStr);
+  }
 
   function findToritamaTenantIdx() {
     const byName = tenantNames.findIndex(name => String(name || '').includes('鳥玉'));
@@ -1538,13 +1847,33 @@
     } else if (currentView === 'monthly') {
       selectedMonthStr = shiftMonthStr(selectedMonthStr, dir);
     } else if (currentView === 'range') {
-      const s = parseDate(rangeStartStr);
-      const e = parseDate(rangeEndStr);
-      const diffDays = Math.max(1, Math.round((e - s) / 86400000) + 1);
-      s.setDate(s.getDate() + dir * diffDays);
-      e.setDate(e.getDate() + dir * diffDays);
-      rangeStartStr = formatDate(s);
-      rangeEndStr = formatDate(e);
+      if (rangeCompareMode === 'multi') {
+        multiCompareDates = multiCompareDates.map(dStr => shiftDateStrByDays(dStr, dir * 7));
+      } else if (rangeCompareMode === 'ab') {
+        const aS = parseDate(rangeStartStr);
+        const aE = parseDate(rangeEndStr);
+        const spanA = Math.max(1, Math.round((aE - aS) / 86400000) + 1);
+        aS.setDate(aS.getDate() + dir * spanA);
+        aE.setDate(aE.getDate() + dir * spanA);
+        rangeStartStr = formatDate(aS);
+        rangeEndStr = formatDate(aE);
+
+        const bS = parseDate(rangeBStartStr);
+        const bE = parseDate(rangeBEndStr);
+        const spanB = Math.max(1, Math.round((bE - bS) / 86400000) + 1);
+        bS.setDate(bS.getDate() + dir * spanB);
+        bE.setDate(bE.getDate() + dir * spanB);
+        rangeBStartStr = formatDate(bS);
+        rangeBEndStr = formatDate(bE);
+      } else {
+        const s = parseDate(rangeStartStr);
+        const e = parseDate(rangeEndStr);
+        const diffDays = Math.max(1, Math.round((e - s) / 86400000) + 1);
+        s.setDate(s.getDate() + dir * diffDays);
+        e.setDate(e.getDate() + dir * diffDays);
+        rangeStartStr = formatDate(s);
+        rangeEndStr = formatDate(e);
+      }
     } else {
       const mon = parseDate(currentMondayStr);
       mon.setDate(mon.getDate() + dir * 7);
@@ -1702,10 +2031,51 @@
     if (which === 'start') {
       rangeStartStr = val;
       if (rangeEndStr < rangeStartStr) rangeEndStr = rangeStartStr;
-    } else {
+    } else if (which === 'end') {
       rangeEndStr = val;
       if (rangeStartStr > rangeEndStr) rangeStartStr = rangeEndStr;
+    } else if (which === 'bStart') {
+      rangeBStartStr = val;
+      if (rangeBEndStr < rangeBStartStr) rangeBEndStr = rangeBStartStr;
+    } else if (which === 'bEnd') {
+      rangeBEndStr = val;
+      if (rangeBStartStr > rangeBEndStr) rangeBStartStr = rangeBEndStr;
     }
+    render();
+  }
+
+  function setRangeCompareMode(mode) {
+    rangeCompareMode = mode;
+    render();
+  }
+
+  function addMultiCompareDate(dStr) {
+    if (!dStr) return;
+    if (multiCompareDates.includes(dStr)) {
+      alert('その日付はすでに追加されています。');
+      return;
+    }
+    if (multiCompareDates.length >= 5) {
+      alert('複数日比較は最大5日までです。不要な日付を×で外してから追加してください。');
+      return;
+    }
+    multiCompareDates.push(dStr);
+    multiCompareDates.sort((a, b) => b.localeCompare(a));
+    render();
+  }
+
+  function removeMultiCompareDate(dStr) {
+    multiCompareDates = multiCompareDates.filter(d => d !== dStr);
+    render();
+  }
+
+  function setLast4SameWeekdayDates(baseDateStr) {
+    const anchor = baseDateStr || formatDate(new Date());
+    const list = [];
+    for (let i = 0; i < 4; i++) {
+      list.push(shiftDateStrByDays(anchor, -7 * i));
+    }
+    multiCompareDates = list;
     render();
   }
 
@@ -1754,7 +2124,7 @@
   }
 
   /* =========================================================
-     鳥玉専用：1時間毎（10〜20時）＆タグ関連ページ＆コピペ機能
+     鳥玉専用：1時間毎（10〜20時）＆鳥玉の日（2・12・22日）＆タグ関連ページ
      ========================================================= */
   function getAllOverseasHolidays() {
     const custom = Array.isArray(toritamaHourlyStore.customHolidays) ? toritamaHourlyStore.customHolidays : [];
@@ -1812,11 +2182,73 @@
     const w = dt.getDay();
     const d = dt.getDate();
     const nth = Math.ceil(d / 7);
+    const isToritamaDay = d === 2 || d === 12 || d === 22;
     return {
       weekday: w,
       weekdayName: WEEKDAY_NAMES_SUN0[w],
       nth,
-      nthLabel: `第${nth}${WEEKDAY_NAMES_SUN0[w]}`
+      nthLabel: `第${nth}${WEEKDAY_NAMES_SUN0[w]}`,
+      dayOfMonth: d,
+      isToritamaDay
+    };
+  }
+
+  function computeToritamaDaySummary() {
+    const ttIdx = findToritamaTenantIdx();
+    const allDates = Object.keys(allData).sort();
+    const toritamaDays = [];
+    const normalDays = [];
+
+    allDates.forEach(dt => {
+      const rows = allData[dt];
+      if (!Array.isArray(rows)) return;
+      let sales = 0;
+      let cust = 0;
+      if (ttIdx >= 0 && rows[ttIdx]) {
+        sales = Number(rows[ttIdx].sales || 0);
+        cust = Number(rows[ttIdx].cust || 0);
+      } else {
+        rows.forEach(r => {
+          if (r) {
+            sales += Number(r.sales || 0);
+            cust += Number(r.cust || 0);
+          }
+        });
+      }
+      if (sales <= 0 && cust <= 0) return;
+
+      const meta = getTtDateMeta(dt);
+      const hrRec = toritamaHourlyStore.records[dt];
+      const spikedHours = [];
+      if (hrRec && hrRec.hours) {
+        const analytics = computeToritamaAnalytics();
+        const found = analytics.enriched.find(x => x.date === dt);
+        if (found && found.spikedHours) spikedHours.push(...found.spikedHours);
+      }
+
+      const item = { date: dt, ...meta, sales, cust, spikedHours };
+      if (meta.isToritamaDay) {
+        toritamaDays.push(item);
+      } else {
+        normalDays.push(item);
+      }
+    });
+
+    const avgToritamaSales = toritamaDays.length > 0
+      ? Math.round(toritamaDays.reduce((a, b) => a + b.sales, 0) / toritamaDays.length)
+      : 0;
+    const avgNormalSales = normalDays.length > 0
+      ? Math.round(normalDays.reduce((a, b) => a + b.sales, 0) / normalDays.length)
+      : 0;
+    const liftPct = avgNormalSales > 0 && avgToritamaSales > 0
+      ? (((avgToritamaSales - avgNormalSales) / avgNormalSales) * 100).toFixed(1)
+      : null;
+
+    return {
+      toritamaDays: [...toritamaDays].reverse(),
+      avgToritamaSales,
+      avgNormalSales,
+      liftPct
     };
   }
 
@@ -2023,6 +2455,7 @@
     });
 
     const matchedHol = findMatchedHolidays(ttSelectedDate);
+    const matchedEv = nearbyEvents.filter(ev => ttSelectedDate >= ev.start && ttSelectedDate <= ev.end);
     const tagsArr = Array.from(ttDraftTags);
     const recentRecords = analytics.enriched.slice(-7).map(r => {
       const sp = r.spikedHours.length ? `▲${r.spikedHours.join(',')}` : '跳ねなし';
@@ -2032,8 +2465,9 @@
 
     const text = [
       `【鳥玉 時間帯別計測データ（チャット分析用）】`,
-      `対象日: ${ttSelectedDate} (${meta.nthLabel}) / 合計: ¥${draftSum.toLocaleString()}`,
+      `対象日: ${ttSelectedDate} (${meta.nthLabel}${meta.isToritamaDay ? '・鳥玉の日' : ''}) / 合計: ¥${draftSum.toLocaleString()}`,
       matchedHol.length ? `海外連休該当: ${matchedHol.map(m => `${m.region}:${m.name}`).join(' / ')}` : '',
+      matchedEv.length ? `近隣イベント該当: ${matchedEv.map(e => e.title).join(' / ')}` : '',
       `タグ: ${tagsArr.length ? tagsArr.join(', ') : '未選択'}`,
       ttDraftNote ? `メモ: ${ttDraftNote}` : '',
       `--- 10〜20時 内訳 ---`,
@@ -2067,14 +2501,17 @@
       return `- ${r.date}(${r.nthLabel}) 計¥${Number(r.total || 0).toLocaleString()} [${sp}] タグ:${tg} ${r.note ? 'メモ:' + r.note : ''}`;
     });
 
+    const upcomingEv = getUpcomingEventAlerts(focusDateStr, 7).map(e => `- ${e.start}〜${e.end}: ${e.title}`);
+
     const bundle = [
       `【店舗＆鳥玉時間帯 分析用データ】`,
       `基準日: ${focusDateStr} / 表示週: ${weekDates[0]}〜${weekDates[6]}`,
+      upcomingEv.length ? `--- 基準日〜7日以内の近隣イベント ---\n${upcomingEv.join('\n')}` : '',
       `--- 対象${vis.length}店舗（基準日＆週計） ---`,
       ...allStoreLines,
       `--- 鳥玉 時間帯別 蓄積（直近5件） ---`,
       ttRecent.length ? ttRecent.join('\n') : '- 鳥玉時間帯データはまだ未登録'
-    ].join('\n');
+    ].filter(Boolean).join('\n');
 
     copyTextSafely(bundle, '分析用データをコピーしました。');
   }
@@ -2214,18 +2651,23 @@
          </div>`
       : '';
 
+    const toritamaDayBadgeHtml = meta.isToritamaDay
+      ? `<span class="hot-badge">🐔 本日は鳥玉の日（${meta.dayOfMonth}日）</span>`
+      : '';
+
     const headerCard = `
       <div class="insight-card">
         <div class="insight-header" style="margin-bottom:4px;">
           <span style="font-size:12.5px; font-weight:900; color:var(--toritama-accent);">🍗 鳥玉専用｜1時間毎（10〜20時）売上・波分析</span>
-          <div style="display:flex; align-items:center; gap:5px;">
+          <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+            ${toritamaDayBadgeHtml}
             <span class="normal-badge">${escapeHtml(getToritamaDisplayName())}</span>
             <button type="button" class="tt-mini-btn" style="background:#fef3c7; border-color:#f59e0b; color:#92400e;"
                     onclick="copyToritamaHourlyForChat()">📋 時間帯コピペ</button>
           </div>
         </div>
         <div style="font-size:11px; color:var(--muted); font-weight:700;">
-          鳥玉の1時間刻み（金額のみ）で曜日平均・第N曜日・跳ねた時間帯（▲）と要因タグ・関連ページを管理します。
+          鳥玉の1時間刻み（金額のみ）で曜日平均・第N曜日・跳ねた時間帯（▲）・鳥玉の日（2/12/22日）を管理します。
         </div>
         ${holidayAlertHtml}
       </div>
@@ -2233,7 +2675,7 @@
       <div class="tt-subtabs">
         <button class="tt-subtab-btn ${ttSubView === 'input' ? 'active' : ''}" onclick="setTtSubView('input')">1. 時間帯入力</button>
         <button class="tt-subtab-btn ${ttSubView === 'avg' ? 'active' : ''}" onclick="setTtSubView('avg')">2. 曜日平均</button>
-        <button class="tt-subtab-btn ${ttSubView === 'wave' ? 'active' : ''}" onclick="setTtSubView('wave')">3. 波・▲・タグ</button>
+        <button class="tt-subtab-btn ${ttSubView === 'wave' ? 'active' : ''}" onclick="setTtSubView('wave')">3. 波・鳥玉の日</button>
         <button class="tt-subtab-btn ${ttSubView === 'links' ? 'active' : ''}" onclick="setTtSubView('links')">4. 関連ページ</button>
       </div>
     `;
@@ -2379,6 +2821,33 @@
         </div>
       `;
     } else if (ttSubView === 'wave') {
+      const ttDaySummary = computeToritamaDaySummary();
+      const liftBadge = ttDaySummary.liftPct !== null
+        ? `<span class="${Number(ttDaySummary.liftPct) >= 0 ? 'diff-up' : 'diff-down'}">${Number(ttDaySummary.liftPct) >= 0 ? '+' : ''}${ttDaySummary.liftPct}%</span>`
+        : '-';
+
+      const ttDayRowsHtml = ttDaySummary.toritamaDays.map(item => {
+        const vsNorm = ttDaySummary.avgNormalSales > 0 && item.sales > 0
+          ? formatDiffBadge(item.sales, ttDaySummary.avgNormalSales, '通常比 ')
+          : '';
+        const spikeHtml = item.spikedHours.length > 0
+          ? item.spikedHours.map(h => `<span class="spike-badge">▲${h}時</span>`).join('')
+          : '<span style="color:var(--muted);">-</span>';
+
+        return `
+          <tr>
+            <td>
+              <button type="button" class="tt-mini-btn" onclick="openToritamaForDate('${item.date}')">
+                ${item.date.slice(5).replace('-', '/')} (${item.weekdayName})
+              </button>
+              <span class="sub-metric">${item.dayOfMonth}日・${item.nthLabel}</span>
+            </td>
+            <td>¥${item.sales.toLocaleString()}<span class="sub-metric">${item.cust.toLocaleString()}人 ${vsNorm}</span></td>
+            <td style="text-align:left;">${spikeHtml}</td>
+          </tr>
+        `;
+      }).join('') || `<tr><td colspan="3" style="text-align:center; color:var(--muted); padding:10px;">2日・12日・22日の入力データがまだありません。</td></tr>`;
+
       const dailyRowsHtml = [...analytics.enriched].reverse().map(rec => {
         const diffStr = rec.diffRate !== null
           ? `<span class="${rec.diffRate >= 0 ? 'diff-up' : 'diff-down'}">${rec.diffRate >= 0 ? '+' : ''}${rec.diffRate}%</span>`
@@ -2393,7 +2862,7 @@
               <button type="button" class="tt-mini-btn" onclick="openToritamaForDate('${rec.date}')">
                 ${rec.date.slice(5).replace('-', '/')} (${rec.weekdayName})
               </button>
-              <span class="sub-metric">${rec.nthLabel}</span>
+              <span class="sub-metric">${rec.nthLabel}${rec.isToritamaDay ? '・鳥玉の日' : ''}</span>
             </td>
             <td>¥${Number(rec.total || 0).toLocaleString()}<span class="sub-metric">前週同曜: ${diffStr}</span></td>
             <td style="text-align:left;">${spikeHtml}</td>
@@ -2435,6 +2904,23 @@
         : '<div style="font-size:11.5px; color:var(--muted); padding:6px 0;">該当する記録がありません。</div>';
 
       subBodyHtml = `
+        <div class="insight-card">
+          <div class="insight-header">
+            <strong style="font-size:12px;">🐔 鳥玉の日（毎月2日・12日・22日）比較</strong>
+            <span class="normal-badge">鳥玉の日平均 ¥${ttDaySummary.avgToritamaSales.toLocaleString()} / 通常平均 ¥${ttDaySummary.avgNormalSales.toLocaleString()} (${liftBadge})</span>
+          </div>
+          <table class="tt-table">
+            <thead>
+              <tr>
+                <th>日付</th>
+                <th>売上 / 客数</th>
+                <th style="text-align:left;">跳ねた時間帯</th>
+              </tr>
+            </thead>
+            <tbody>${ttDayRowsHtml}</tbody>
+          </table>
+        </div>
+
         <div class="insight-card">
           <div class="insight-header">
             <strong style="font-size:12px;">📈 日ごとの波・跳ねた時間帯（▲）</strong>
@@ -2570,12 +3056,19 @@
           const [y, m] = selectedMonthStr.split('-');
           topLabel.textContent = `${y}年${Number(m)}月 月間${filterSuffix}`;
         } else if (currentView === 'range') {
-          topLabel.textContent = `期間 (${rangeStartStr.slice(5).replace('-', '/')}〜${rangeEndStr.slice(5).replace('-', '/')})${filterSuffix}`;
+          if (rangeCompareMode === 'multi') {
+            topLabel.textContent = `複数日比較 (${multiCompareDates.length}日)${filterSuffix}`;
+          } else if (rangeCompareMode === 'ab') {
+            topLabel.textContent = `A vs B比較 (${rangeStartStr.slice(5)}〜${rangeEndStr.slice(5)} vs ${rangeBStartStr.slice(5)}〜${rangeBEndStr.slice(5)})${filterSuffix}`;
+          } else {
+            topLabel.textContent = `期間 (${rangeStartStr.slice(5).replace('-', '/')}〜${rangeEndStr.slice(5).replace('-', '/')})${filterSuffix}`;
+          }
         } else {
           topLabel.textContent = `${monShort}(月)〜${sunShort}(日)${filterSuffix}`;
         }
       }
 
+      renderEventAlertStrip(currentView === 'daily' ? focusDateStr : todayStr);
       renderFilterBar(weekDates);
       updateSummaries(weekDates, focusDateStr);
       updateLiveKeypadPreview(weekDates);
@@ -2729,6 +3222,122 @@
     return `<span class="${cls}">${labelPrefix}${sign}${pct.toFixed(1)}%</span>`;
   }
 
+  function sumTenantRange(tIdx, startDt, endDt) {
+    let sales = 0, cust = 0;
+    Object.keys(allData).forEach(dt => {
+      if (dt >= startDt && dt <= endDt && Array.isArray(allData[dt]) && allData[dt][tIdx]) {
+        sales += Number(allData[dt][tIdx].sales || 0);
+        cust += Number(allData[dt][tIdx].cust || 0);
+      }
+    });
+    return { sales, cust };
+  }
+
+  function renderMultiDateComparePanel(vis, focusDateStr) {
+    const dateChipsHtml = multiCompareDates.map(dt => {
+      const m = getTtDateMeta(dt);
+      return `
+        <span class="multi-date-chip">
+          ${dt.slice(5).replace('-', '/')} (${m.weekdayName})
+          <button type="button" class="multi-date-del" onclick="removeMultiCompareDate('${dt}')">×</button>
+        </span>
+      `;
+    }).join('');
+
+    let orderedRows = vis.map(t => {
+      const vals = multiCompareDates.map(dt => {
+        const r = Array.isArray(allData[dt]) && allData[dt][t];
+        return {
+          date: dt,
+          sales: r ? Number(r.sales || 0) : 0,
+          cust: r ? Number(r.cust || 0) : 0
+        };
+      });
+      const sumSales = vals.reduce((a, b) => a + b.sales, 0);
+      const sumCust = vals.reduce((a, b) => a + b.cust, 0);
+      const avgSales = vals.length > 0 ? Math.round(sumSales / vals.length) : 0;
+      return { idx: t, name: tenantNames[t], vals, sumSales, sumCust, avgSales };
+    });
+
+    if (sortMode === 'sales') orderedRows.sort((a, b) => b.sumSales - a.sumSales);
+    else if (sortMode === 'cust') orderedRows.sort((a, b) => b.sumCust - a.sumCust);
+    else if (sortMode === 'avg') orderedRows.sort((a, b) => b.avgSales - a.avgSales);
+
+    const headCols = multiCompareDates.map(dt => {
+      const m = getTtDateMeta(dt);
+      return `<th>${dt.slice(5).replace('-', '/')}(${m.weekdayName})</th>`;
+    }).join('');
+
+    const bodyRows = orderedRows.map(r => {
+      const cells = r.vals.map(v => {
+        const disp = v.sales >= 10000 ? `${(v.sales / 10000).toFixed(1)}万` : v.sales.toLocaleString();
+        return `<td>¥${disp}<span class="sub-metric">${v.cust}人</span></td>`;
+      }).join('');
+      return `
+        <tr>
+          <td>${escapeHtml(r.name)}</td>
+          ${cells}
+          <td>¥${r.sumSales.toLocaleString()}<span class="sub-metric">平¥${r.avgSales.toLocaleString()}</span></td>
+        </tr>
+      `;
+    }).join('');
+
+    const colTotals = multiCompareDates.map(dt => {
+      let s = 0, c = 0;
+      vis.forEach(t => {
+        const r = Array.isArray(allData[dt]) && allData[dt][t];
+        if (r) { s += Number(r.sales || 0); c += Number(r.cust || 0); }
+      });
+      const disp = s >= 10000 ? `${(s / 10000).toFixed(1)}万` : s.toLocaleString();
+      return `<td>¥${disp}<span class="sub-metric">${c}人</span></td>`;
+    }).join('');
+
+    const grandSales = multiCompareDates.reduce((acc, dt) => {
+      vis.forEach(t => {
+        const r = Array.isArray(allData[dt]) && allData[dt][t];
+        if (r) acc += Number(r.sales || 0);
+      });
+      return acc;
+    }, 0);
+
+    return `
+      <div class="ab-box">
+        <div class="ab-line">
+          <span class="ab-badge-a">複数日横並び（最大5日）</span>
+          <button type="button" class="tt-mini-btn" style="background:#fef3c7; border-color:#f59e0b; color:#92400e;"
+                  onclick="setLast4SameWeekdayDates('${focusDateStr}')">直近4週の同曜を自動セット</button>
+        </div>
+        <div class="ab-line">
+          <input type="date" value="${multiAddDateStr}" onchange="multiAddDateStr=this.value;"
+                 style="border:1px solid var(--border); border-radius:5px; padding:3px 4px; font-size:11px; font-weight:800; user-select:text;">
+          <button type="button" class="pill-btn" onclick="addMultiCompareDate(multiAddDateStr)">＋ 日付追加</button>
+          <span style="font-size:10.5px; color:var(--muted);">（左◀▶で各日7日ずつ移動）</span>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:4px;">${dateChipsHtml}</div>
+      </div>
+
+      <div style="overflow-x:auto;">
+        <table class="multi-grid-table">
+          <thead>
+            <tr>
+              <th>テナント</th>
+              ${headCols}
+              <th>合計 / 平均</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${bodyRows}
+            <tr class="total-row">
+              <td>対象${vis.length}店 計</td>
+              ${colTotals}
+              <td>¥${grandSales.toLocaleString()}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
   function renderComparisonView(weekDates, focusDateStr) {
     const mainEl = document.getElementById('mainArea');
     const vis = getVisibleTenantIdxs();
@@ -2752,8 +3361,11 @@
     const prevRangeStartStr = shiftDateStrByDays(rangeStartStr, -30);
     const prevRangeEndStr = shiftDateStrByDays(prevRangeStartStr, rSpanDays - 1);
 
+    const isAbRange = currentView === 'range' && rangeCompareMode === 'ab';
+    const isMultiRange = currentView === 'range' && rangeCompareMode === 'multi';
+
     const rows = vis.map(t => {
-      let cust = 0, sales = 0, prevSales = 0, prevMonthSales = 0;
+      let cust = 0, sales = 0, prevSales = 0, prevMonthSales = 0, bSales = 0, bCust = 0;
 
       if (currentView === 'daily') {
         const r = Array.isArray(allData[focusDateStr]) && allData[focusDateStr][t];
@@ -2787,32 +3399,46 @@
             prevMonthSales += sVal;
           }
         });
-      } else if (currentView === 'range') {
-        Object.keys(allData).forEach(dt => {
-          if (!Array.isArray(allData[dt]) || !allData[dt][t]) return;
-          const sVal = Number(allData[dt][t].sales || 0);
-          const cVal = Number(allData[dt][t].cust || 0);
-          if (dt >= rangeStartStr && dt <= rangeEndStr) {
-            cust += cVal;
-            sales += sVal;
-          } else if (dt >= prevRangeStartStr && dt <= prevRangeEndStr) {
-            prevMonthSales += sVal;
-          }
-        });
+      } else if (currentView === 'range' && !isMultiRange) {
+        if (isAbRange) {
+          const sumA = sumTenantRange(t, rangeStartStr, rangeEndStr);
+          const sumB = sumTenantRange(t, rangeBStartStr, rangeBEndStr);
+          sales = sumA.sales;
+          cust = sumA.cust;
+          bSales = sumB.sales;
+          bCust = sumB.cust;
+        } else {
+          Object.keys(allData).forEach(dt => {
+            if (!Array.isArray(allData[dt]) || !allData[dt][t]) return;
+            const sVal = Number(allData[dt][t].sales || 0);
+            const cVal = Number(allData[dt][t].cust || 0);
+            if (dt >= rangeStartStr && dt <= rangeEndStr) {
+              cust += cVal;
+              sales += sVal;
+            } else if (dt >= prevRangeStartStr && dt <= prevRangeEndStr) {
+              prevMonthSales += sVal;
+            }
+          });
+        }
       }
 
       const avg = cust > 0 ? Math.round(sales / cust) : 0;
-      return { idx: t, name: tenantNames[t], cust, sales, avg, prevSales, prevMonthSales };
+      const bAvg = bCust > 0 ? Math.round(bSales / bCust) : 0;
+      return { idx: t, name: tenantNames[t], cust, sales, avg, prevSales, prevMonthSales, bSales, bCust, bAvg };
     });
 
     const totalCust = rows.reduce((s, r) => s + r.cust, 0);
     const totalSales = rows.reduce((s, r) => s + r.sales, 0);
     const totalPrevSales = rows.reduce((s, r) => s + r.prevSales, 0);
     const totalPrevMonthSales = rows.reduce((s, r) => s + r.prevMonthSales, 0);
+    const totalBSales = rows.reduce((s, r) => s + r.bSales, 0);
+    const totalBCust = rows.reduce((s, r) => s + r.bCust, 0);
+    const totalBAvg = totalBCust > 0 ? Math.round(totalBSales / totalBCust) : 0;
     const totalAvg = totalCust > 0 ? Math.round(totalSales / totalCust) : 0;
-    const maxSales = Math.max(...rows.map(r => r.sales), 1);
-    const maxCust = Math.max(...rows.map(r => r.cust), 1);
-    const maxAvg = Math.max(...rows.map(r => r.avg), 1);
+
+    const maxSales = Math.max(...rows.map(r => Math.max(r.sales, r.bSales)), 1);
+    const maxCust = Math.max(...rows.map(r => Math.max(r.cust, r.bCust)), 1);
+    const maxAvg = Math.max(...rows.map(r => Math.max(r.avg, r.bAvg)), 1);
 
     const rankMetric = sortMode === 'cust' ? 'cust' : (sortMode === 'avg' ? 'avg' : 'sales');
     const rankedList = [...rows].sort((a, b) => b[rankMetric] - a[rankMetric]);
@@ -2857,23 +3483,69 @@
     } else {
       periodNavHtml = `
         <div class="range-inputs">
-          <input type="date" value="${rangeStartStr}" onchange="onRangeChange('start', this.value)">
-          <span>〜</span>
-          <input type="date" value="${rangeEndStr}" onchange="onRangeChange('end', this.value)">
+          <button type="button" class="pill-btn ${rangeCompareMode === 'auto30' ? 'active' : ''}" onclick="setRangeCompareMode('auto30')">30日前比</button>
+          <button type="button" class="pill-btn ${rangeCompareMode === 'ab' ? 'active' : ''}" onclick="setRangeCompareMode('ab')">A vs B</button>
+          <button type="button" class="pill-btn ${rangeCompareMode === 'multi' ? 'active' : ''}" onclick="setRangeCompareMode('multi')">複数日(最大5日)</button>
         </div>
       `;
     }
 
-    // 連休照合＆要因メモカード（日別・期間指定で表示）
+    let abSelectorHtml = '';
+    if (currentView === 'range' && rangeCompareMode === 'ab') {
+      abSelectorHtml = `
+        <div class="ab-box">
+          <div class="ab-line">
+            <span class="ab-badge-a">A期間</span>
+            <input type="date" value="${rangeStartStr}" onchange="onRangeChange('start', this.value)"
+                   style="border:1px solid var(--border); border-radius:5px; padding:3px 4px; font-size:11px; font-weight:800; user-select:text;">
+            <span>〜</span>
+            <input type="date" value="${rangeEndStr}" onchange="onRangeChange('end', this.value)"
+                   style="border:1px solid var(--border); border-radius:5px; padding:3px 4px; font-size:11px; font-weight:800; user-select:text;">
+          </div>
+          <div class="ab-line">
+            <span class="ab-badge-b">B期間</span>
+            <input type="date" value="${rangeBStartStr}" onchange="onRangeChange('bStart', this.value)"
+                   style="border:1px solid var(--border); border-radius:5px; padding:3px 4px; font-size:11px; font-weight:800; user-select:text;">
+            <span>〜</span>
+            <input type="date" value="${rangeBEndStr}" onchange="onRangeChange('bEnd', this.value)"
+                   style="border:1px solid var(--border); border-radius:5px; padding:3px 4px; font-size:11px; font-weight:800; user-select:text;">
+            <span style="color:var(--muted); font-size:10.5px;">（B基準でAの増減を表示）</span>
+          </div>
+        </div>
+      `;
+    } else if (currentView === 'range' && rangeCompareMode === 'auto30') {
+      abSelectorHtml = `
+        <div class="ab-box">
+          <div class="ab-line" style="margin-bottom:0;">
+            <span class="ab-badge-a">指定期間</span>
+            <input type="date" value="${rangeStartStr}" onchange="onRangeChange('start', this.value)"
+                   style="border:1px solid var(--border); border-radius:5px; padding:3px 4px; font-size:11px; font-weight:800; user-select:text;">
+            <span>〜</span>
+            <input type="date" value="${rangeEndStr}" onchange="onRangeChange('end', this.value)"
+                   style="border:1px solid var(--border); border-radius:5px; padding:3px 4px; font-size:11px; font-weight:800; user-select:text;">
+            <button class="mini-nav" onclick="shiftPeriod(-1)">◀</button>
+            <button class="mini-nav" onclick="shiftPeriod(1)">▶</button>
+          </div>
+        </div>
+      `;
+    }
+
     let insightCardHtml = '';
-    if (currentView === 'daily' || currentView === 'range') {
+    if (currentView === 'daily' || (currentView === 'range' && !isMultiRange)) {
       const refStart = currentView === 'daily' ? focusDateStr : rangeStartStr;
       const refEnd = currentView === 'daily' ? focusDateStr : rangeEndStr;
       const matchedHol = findMatchedHolidaysInRange(refStart, refEnd);
-      const holBanner = matchedHol.length > 0
-        ? `<div class="tag-ref-box" style="margin-bottom:6px; background:#fef3c7; border-color:#f59e0b; color:#92400e; font-weight:800;">
-             🌏 台湾・中国連休該当：${matchedHol.map(h => `${h.region}「${h.name}」(${h.start.slice(5)}〜${h.end.slice(5)})`).join(' / ')}
-           </div>`
+      const matchedEv = nearbyEvents.filter(ev => ev.start <= refEnd && ev.end >= refStart);
+
+      const alertParts = [];
+      if (matchedHol.length > 0) {
+        alertParts.push(`🌏 台湾・中国連休：${matchedHol.map(h => `${h.region}「${h.name}」`).join(' / ')}`);
+      }
+      if (matchedEv.length > 0) {
+        alertParts.push(`🎪 近隣イベント：${matchedEv.map(e => e.title).join(' / ')}`);
+      }
+      const holBanner = alertParts.length > 0
+        ? `<div class="tag-ref-box" style="margin-bottom:6px; background:#fef3c7; border-color:#f59e0b; color:#92400e; font-weight:800;">${escapeHtml(alertParts.join(' ／ '))}</div>`
         : '';
 
       if (currentView === 'daily') {
@@ -2908,7 +3580,7 @@
             </div>
             <div class="memo-row">
               <input type="text" class="memo-input" value="${escapeHtml(memoVal)}"
-                     placeholder="例: 台湾連休 / クルーズ入港 / 雨天 等"
+                     placeholder="例: クルーズ2隻入港 / サーカス / 雨天 等"
                      onchange="onMemoChange('${focusDateStr}', this.value)">
             </div>
           </div>
@@ -2926,7 +3598,9 @@
     };
 
     let bodyContentHtml = '';
-    if (dowAnalysisMode) {
+    if (isMultiRange) {
+      bodyContentHtml = renderMultiDateComparePanel(vis, focusDateStr);
+    } else if (dowAnalysisMode) {
       const dowStats = computeDowStats();
       const maxDowAvg = Math.max(...dowStats.map(d => d.avgSales), 1);
 
@@ -3025,6 +3699,7 @@
       }).join('');
 
       bodyContentHtml = `
+        ${abSelectorHtml}
         ${insightCardHtml}
         <div class="chart-card">
           <div class="chart-header-row">
@@ -3044,10 +3719,20 @@
         const barWidth = totalSales > 0 ? Math.round((r.sales / maxSales) * 100) : 0;
         const clickable = currentView === 'weekly' ? `onclick="toggleExpandTenant(${r.idx})" style="cursor:pointer;"` : '';
 
-        const shortDiffHtml = (currentView === 'daily' || currentView === 'weekly')
-          ? formatDiffBadge(r.sales, r.prevSales, '')
-          : '';
-        const pmDiffHtml = formatDiffBadge(r.sales, r.prevMonthSales, '前月比 ');
+        let diffSubHtml = '';
+        if (isAbRange) {
+          const abDiff = formatDiffBadge(r.sales, r.bSales, 'vsB ');
+          diffSubHtml = `<span class="sub-metric">B: ¥${r.bSales.toLocaleString()} (${r.bCust.toLocaleString()}人) ${abDiff}</span>`;
+        } else {
+          const shortDiffHtml = (currentView === 'daily' || currentView === 'weekly')
+            ? formatDiffBadge(r.sales, r.prevSales, '')
+            : '';
+          const pmDiffHtml = formatDiffBadge(r.sales, r.prevMonthSales, '前月比 ');
+          diffSubHtml = `
+            <span class="sub-metric">構成比 ${sharePct}% ${shortDiffHtml}</span>
+            ${pmDiffHtml ? `<span class="sub-metric">${pmDiffHtml}</span>` : ''}
+          `;
+        }
 
         const toritamaBadge = (r.idx === toritamaIdx && currentView === 'daily')
           ? `<div class="toritama-mini-link" onclick="event.stopPropagation(); openToritamaForDate('${focusDateStr}')">⏱ 時間帯</div>`
@@ -3062,8 +3747,7 @@
             </td>
             <td>
               ¥${r.sales.toLocaleString()}
-              <span class="sub-metric">構成比 ${sharePct}% ${shortDiffHtml}</span>
-              ${pmDiffHtml ? `<span class="sub-metric">${pmDiffHtml}</span>` : ''}
+              ${diffSubHtml}
             </td>
             <td>${r.cust.toLocaleString()}<span class="sub-metric">人</span></td>
             <td>¥${r.avg.toLocaleString()}</td>
@@ -3092,23 +3776,34 @@
         return html;
       }).join('');
 
-      const totalShortDiffHtml = (currentView === 'daily' || currentView === 'weekly')
-        ? formatDiffBadge(totalSales, totalPrevSales, diffPrefix)
-        : '';
-      const totalPmDiffHtml = formatDiffBadge(totalSales, totalPrevMonthSales, '前月比 ');
+      let totalDiffSubHtml = '';
+      if (isAbRange) {
+        const totAbDiff = formatDiffBadge(totalSales, totalBSales, 'vsB ');
+        totalDiffSubHtml = `<span class="sub-metric">B計: ¥${totalBSales.toLocaleString()} (${totalBCust.toLocaleString()}人 / 単価¥${totalBAvg.toLocaleString()}) ${totAbDiff}</span>`;
+      } else {
+        const totalShortDiffHtml = (currentView === 'daily' || currentView === 'weekly')
+          ? formatDiffBadge(totalSales, totalPrevSales, diffPrefix)
+          : '';
+        const totalPmDiffHtml = formatDiffBadge(totalSales, totalPrevMonthSales, '前月比 ');
+        totalDiffSubHtml = `
+          ${totalShortDiffHtml ? `<span class="sub-metric">${totalShortDiffHtml}</span>` : ''}
+          ${totalPmDiffHtml ? `<span class="sub-metric">${totalPmDiffHtml}</span>` : ''}
+        `;
+      }
 
       const hintHtml = currentView === 'weekly'
         ? `<div style="font-size:11px; color:#5f6368; margin-bottom:4px; font-weight:700;">※店舗行をタップすると月〜日の日別内訳を開きます（${sortLabelMap[sortMode]}）</div>`
         : `<div style="font-size:11px; color:#5f6368; margin-bottom:4px; font-weight:700;">※現在の並び順：${sortLabelMap[sortMode]}</div>`;
 
       bodyContentHtml = `
+        ${abSelectorHtml}
         ${insightCardHtml}
         ${hintHtml}
         <table class="comp-table">
           <thead>
             <tr>
               <th>順位 / テナント</th>
-              <th class="${sortMode === 'sales' ? 'active-sort-col' : ''}">売上 / 構成比・前月比</th>
+              <th class="${sortMode === 'sales' ? 'active-sort-col' : ''}">売上 / 比較</th>
               <th class="${sortMode === 'cust' ? 'active-sort-col' : ''}">客数</th>
               <th class="${sortMode === 'avg' ? 'active-sort-col' : ''}">客単価</th>
             </tr>
@@ -3119,8 +3814,7 @@
               <td>対象${vis.length}店舗 合計</td>
               <td>
                 ¥${totalSales.toLocaleString()}
-                ${totalShortDiffHtml ? `<span class="sub-metric">${totalShortDiffHtml}</span>` : ''}
-                ${totalPmDiffHtml ? `<span class="sub-metric">${totalPmDiffHtml}</span>` : ''}
+                ${totalDiffSubHtml}
               </td>
               <td>${totalCust.toLocaleString()}人</td>
               <td>¥${totalAvg.toLocaleString()}</td>
@@ -3213,6 +3907,7 @@
 
   function openModal() {
     renderTenantEditList();
+    renderNearbyEventsManager();
     document.getElementById('modalBackdrop').classList.add('open');
   }
 
@@ -3299,12 +3994,13 @@
 
   function buildBackupPayload() {
     return JSON.stringify({
-      version: 7,
+      version: 9,
       exportedAt: new Date().toISOString(),
       tenantNames,
       allData,
       dailyMemos,
-      toritamaHourlyStore
+      toritamaHourlyStore,
+      nearbyEvents
     }, null, 2);
   }
 
@@ -3364,9 +4060,14 @@
         saveToritamaStore();
         syncToritamaDraftFromDate(ttSelectedDate, true);
       }
+      if (Array.isArray(parsed.nearbyEvents)) {
+        nearbyEvents = parsed.nearbyEvents.filter(ev => ev && ev.start && ev.title);
+        saveNearbyEvents();
+      }
       filteredTenantIdxs = [];
       saveData();
       renderTenantEditList();
+      renderNearbyEventsManager();
       render();
       alert('データを復元しました。');
     } catch (e) {
